@@ -16,13 +16,24 @@ function jwks(teamDomain: string) {
   return cached.jwks;
 }
 
+const LOOPBACK_IPS = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+
 /**
  * Validates the Cloudflare Access application token on every /api request and
  * puts the caller's email on the context. In local dev (DEV_MODE=true, from
- * .dev.vars only) the JWT check is skipped and DEV_USER_EMAIL is used instead.
+ * .dev.vars only, and only from a loopback client IP) the JWT check is skipped
+ * and DEV_USER_EMAIL is used instead.
  */
 export const accessAuth = createMiddleware<Ctx>(async (c, next) => {
   if (c.env.DEV_MODE === 'true') {
+    // Refuse the bypass unless the caller is on this machine, so a DEV_MODE var set by
+    // mistake on the deployed Worker fails closed instead of disabling auth. wrangler dev
+    // rewrites the URL and Host to the custom domain, so check the client IP instead:
+    // Cloudflare's edge always overwrites cf-connecting-ip, and it is never loopback there.
+    if (!LOOPBACK_IPS.has(c.req.header('cf-connecting-ip') ?? '')) {
+      console.error('DEV_MODE is set but the request is not from loopback; refusing it.');
+      return c.json({ error: 'Server misconfigured.' }, 500);
+    }
     c.set('userEmail', c.env.DEV_USER_EMAIL || 'dev@localhost');
     await next();
     return;

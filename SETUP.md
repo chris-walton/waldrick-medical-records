@@ -72,8 +72,9 @@ pnpm run deploy    # builds the Angular app, then `wrangler deploy`
 ```
 
 The app will be reachable at **`https://medical.waldrickservices.com`** once the certificate
-finishes provisioning (usually a minute or two; it can take longer on first issuance). A
-`workers.dev` URL is also available unless you disable it.
+finishes provisioning (usually a minute or two; it can take longer on first issuance).
+`wrangler.jsonc` sets `workers_dev: false` and `preview_urls: false`, so there is no
+`workers.dev` or preview URL: those would sit outside Cloudflare Access.
 
 ## 6. Protect it with Cloudflare Access
 
@@ -83,9 +84,12 @@ finishes provisioning (usually a minute or two; it can take longer on first issu
    step 5).
 3. Add a **policy** allowing your household (e.g. an *Emails* rule listing each person's
    email, or an *Email domain* rule).
-4. After creating it, open the application's **settings** and copy the **Application Audience
+4. Under the application's **Cookie settings**, set **SameSite attribute** to **Lax** and
+   turn on **HTTP Only**. The Worker also rejects cross-site form posts (`csrf()` in
+   `worker/index.ts`), but Lax stops the browser sending the Access cookie on them at all.
+5. After creating it, open the application's **settings** and copy the **Application Audience
    (AUD) tag**.
-5. In **`wrangler.jsonc`** set:
+6. In **`wrangler.jsonc`** set:
    - `POLICY_AUD` → the AUD tag
    - `TEAM_DOMAIN` → `https://<your-team-name>.cloudflareaccess.com`
 
@@ -108,7 +112,10 @@ in the app loads. The Worker independently validates the Access JWT on every `/a
 Cloudflare Access only runs in front of the deployed Worker, so locally the Worker uses a
 **dev bypass**: when `DEV_MODE=true` it skips JWT verification and treats the request as
 authenticated by `DEV_USER_EMAIL`. This is configured in **`.dev.vars`** (gitignored) and is
-never present on the deployed Worker.
+never present on the deployed Worker. The bypass only works when `cf-connecting-ip` is a
+loopback address, which is true under `wrangler dev` and never on Cloudflare's edge (it always
+sets that header to the real client IP). Anywhere else the Worker answers every `/api` request
+with a 500, so a `DEV_MODE` var set by mistake in the dashboard fails closed.
 
 ```bash
 # .dev.vars  (already created for you)
@@ -166,10 +173,11 @@ that type immediately get a dynamic form and their own view — no code or schem
 | -------------- | ----- |
 | SPA + API host | One Worker. `wrangler.jsonc` `assets.run_worker_first: ["/api/*"]` sends only API calls to the Worker; everything else is static assets, with `not_found_handling: "single-page-application"` for deep links. |
 | API            | Hono app in `worker/index.ts`, routes in `worker/routes/*.ts`. |
-| Auth           | `worker/auth.ts` — validates the `Cf-Access-Jwt-Assertion` JWT with `jose` against `${TEAM_DOMAIN}/cdn-cgi/access/certs`, checking issuer + `POLICY_AUD`. Dev bypass guarded by `DEV_MODE`. |
+| Auth           | `worker/auth.ts` — validates the `Cf-Access-Jwt-Assertion` JWT with `jose` against `${TEAM_DOMAIN}/cdn-cgi/access/certs`, checking issuer + `POLICY_AUD`. Dev bypass guarded by `DEV_MODE` and a loopback-client check. `csrf()` runs first and rejects cross-site form, multipart and text/plain writes. |
 | Database       | D1 (`DB` binding). Schema in `migrations/0001_init.sql`. |
-| Documents      | R2 (`DOCS` binding). Bytes in R2, metadata rows in D1. |
-| Frontend       | Angular 20 (standalone + signals) with Angular Material. `src/app/`. |
+| Documents      | R2 (`DOCS` binding). Bytes in R2, metadata rows in D1. Uploads are capped at 25 MB. Only PDFs, raster images and plain text open inline; anything else (HTML, SVG and so on) downloads as `application/octet-stream`, so it can't run script on the app's origin. |
+| Security headers | `public/_headers` sets the CSP, `X-Frame-Options`, `nosniff` and `Referrer-Policy` on the SPA. The CSP allows no inline script, so the production build turns off critical-CSS inlining (`optimization.styles.inlineCritical: false` in `angular.json`). |
+| Frontend       | Angular 22 (standalone + signals) with Angular Material. `src/app/`. |
 
 Visibility is **household-shared**: any Access-authorized user sees every family member's
 records.

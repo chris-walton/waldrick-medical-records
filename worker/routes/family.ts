@@ -10,8 +10,9 @@ const FIELDS = [
   'relationship',
   'notes',
   'color',
-  'photo_r2_key',
 ] as const;
+// photo_r2_key is deliberately not client-writable: a future photo route would serve
+// whatever R2 key it holds, including another member's documents.
 
 const app = new Hono<Ctx>();
 
@@ -44,7 +45,7 @@ app.post('/', async (c) => {
       data.relationship ?? null,
       data.notes ?? null,
       data.color ?? null,
-      data.photo_r2_key ?? null,
+      null,
       ts,
       ts,
     )
