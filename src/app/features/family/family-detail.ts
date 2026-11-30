@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal, ChangeDetectionStrategy } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
@@ -39,6 +39,7 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
     MatTooltipModule,
   ],
   templateUrl: './family-detail.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './family-detail.scss',
 })
 export class FamilyDetail {
