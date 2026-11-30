@@ -85,7 +85,8 @@ finishes provisioning (usually a minute or two; it can take longer on first issu
 3. Add a **policy** allowing your household (e.g. an *Emails* rule listing each person's
    email, or an *Email domain* rule).
 4. Still in the application (**Access controls → Applications → Edit**), open the
-   **Advanced settings** tab and scroll to **Cookie settings**. Set **SameSite attribute** to
+   **Additional settings** tab (labelled **Advanced settings** in older dashboards) and scroll
+   to **Cookie settings**. Set **SameSite attribute** to
    **Lax** (not Strict, which can cause redirect loops) and turn on **HttpOnly**. Access
    defaults to SameSite None. The Worker also rejects cross-site form posts (`csrf()` in
    `worker/index.ts`), but Lax stops the browser sending the Access cookie on them at all.
