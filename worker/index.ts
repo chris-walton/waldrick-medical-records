@@ -1,4 +1,6 @@
 import { Hono } from 'hono';
+import { csrf } from 'hono/csrf';
+import { HTTPException } from 'hono/http-exception';
 import type { Ctx } from './types';
 import { accessAuth } from './auth';
 import me from './routes/me';
@@ -10,7 +12,11 @@ import documents from './routes/documents';
 import alerts from './routes/alerts';
 
 // Every /api request is authenticated by Cloudflare Access (see auth.ts).
+// csrf() rejects form-encoded, multipart and text/plain writes unless they come from
+// this origin (Sec-Fetch-Site or Origin), since a browser sends the Access cookie on
+// those cross-site requests without a CORS preflight.
 const api = new Hono<Ctx>();
+api.use('*', csrf());
 api.use('*', accessAuth);
 api.route('/me', me);
 api.route('/family', family);
@@ -24,6 +30,10 @@ const app = new Hono<Ctx>();
 app.route('/api', api);
 
 app.onError((err, c) => {
+  // Deliberate rejections from middleware (csrf() throws a 403) keep their status.
+  if (err instanceof HTTPException) {
+    return c.json({ error: err.message || 'Request rejected' }, err.status);
+  }
   console.error('API error:', err);
   return c.json({ error: 'Internal error' }, 500);
 });

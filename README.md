@@ -23,7 +23,7 @@ Runs as a **single Cloudflare Worker** that serves an **Angular** single-page ap
 
 ## Tech stack
 
-Angular 20 (standalone components, signals, Angular Material) · Cloudflare Workers · Hono ·
+Angular 22 (standalone components, signals, Angular Material) · Cloudflare Workers · Hono ·
 D1 · R2 · Cloudflare Access · `jose` (JWT validation).
 
 ## Quick start

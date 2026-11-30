@@ -1,6 +1,6 @@
 # Waldrick Medical Records
 
-Family medical-records app: one Cloudflare Worker serving an Angular 20 SPA (standalone components, signals, Angular Material) and a Hono `/api/*` JSON API, backed by D1, R2 and Cloudflare Access. Read `README.md` for the layout and `SETUP.md` for provisioning, deploy and the end-to-end verification flow.
+Family medical-records app: one Cloudflare Worker serving an Angular 22 SPA (standalone components, signals, Angular Material) and a Hono `/api/*` JSON API, backed by D1, R2 and Cloudflare Access. Read `README.md` for the layout and `SETUP.md` for provisioning, deploy and the end-to-end verification flow.
 
 ## Commands
 
