@@ -10,9 +10,19 @@ const FIELDS = [
   'relationship',
   'notes',
   'color',
+  'height_cm',
 ] as const;
 // photo_r2_key is deliberately not client-writable: a future photo route would serve
 // whatever R2 key it holds, including another member's documents.
+
+const HEIGHT_ERROR = 'Height must be between 30 and 250 cm (1 ft to 8 ft 2 in).';
+
+/** A plausible height in cm (rounded), null for blank, or undefined when out of range. */
+function parseHeight(v: unknown): number | null | undefined {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 30 && n <= 250 ? Math.round(n * 100) / 100 : undefined;
+}
 
 const app = new Hono<Ctx>();
 
@@ -29,12 +39,14 @@ app.post('/', async (c) => {
   if (!data.name || typeof data.name !== 'string') {
     return c.json({ error: 'name is required' }, 400);
   }
+  const height = parseHeight(data.height_cm);
+  if (height === undefined) return c.json({ error: HEIGHT_ERROR }, 400);
   const id = uuid();
   const ts = nowIso();
   await c.env.DB.prepare(
     `INSERT INTO family_members
-       (id, name, date_of_birth, sex, blood_type, relationship, notes, color, photo_r2_key, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (id, name, date_of_birth, sex, blood_type, relationship, notes, color, height_cm, photo_r2_key, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
     .bind(
       id,
@@ -45,6 +57,7 @@ app.post('/', async (c) => {
       data.relationship ?? null,
       data.notes ?? null,
       data.color ?? null,
+      height,
       null,
       ts,
       ts,
@@ -67,6 +80,11 @@ app.patch('/:id', async (c) => {
   const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
   const data = pick(body, FIELDS);
   if (Object.keys(data).length === 0) return c.json({ error: 'No updatable fields' }, 400);
+  if ('height_cm' in data) {
+    const height = parseHeight(data.height_cm);
+    if (height === undefined) return c.json({ error: HEIGHT_ERROR }, 400);
+    data.height_cm = height as never;
+  }
   const { clause, values } = setClause({ ...data, updated_at: nowIso() });
   await c.env.DB.prepare(`UPDATE family_members SET ${clause} WHERE id = ?`)
     .bind(...values, id)

@@ -9,6 +9,8 @@ import {
   Identity,
   RecordType,
   ScheduleItem,
+  Vital,
+  VitalKind,
 } from './models';
 
 const BASE = '/api';
@@ -116,6 +118,20 @@ export class ApiService {
   }
   deleteDocument(id: string): Observable<{ ok: true }> {
     return this.http.delete<{ ok: true }>(`${BASE}/documents/${id}`);
+  }
+
+  // --- vitals (blood pressure, weight) ---
+  listVitals(familyMemberId: string, kind?: VitalKind): Observable<Vital[]> {
+    return this.http.get<Vital[]>(`${BASE}/vitals`, { params: params({ familyMemberId, kind }) });
+  }
+  createVital(body: Partial<Vital>): Observable<Vital> {
+    return this.http.post<Vital>(`${BASE}/vitals`, body);
+  }
+  updateVital(id: string, body: Partial<Vital>): Observable<Vital> {
+    return this.http.patch<Vital>(`${BASE}/vitals/${id}`, body);
+  }
+  deleteVital(id: string): Observable<{ ok: true }> {
+    return this.http.delete<{ ok: true }>(`${BASE}/vitals/${id}`);
   }
 
   // --- alerts (manual rows + schedule-derived) ---

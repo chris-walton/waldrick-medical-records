@@ -1,0 +1,459 @@
+<div class="toolbar">
+  <mat-button-toggle-group
+    [value]="range()"
+    (change)="setRange($event.value)"
+    aria-label="Time range"
+    hideSingleSelectionIndicator
+  >
+    <mat-button-toggle value="30">30 days</mat-button-toggle>
+    <mat-button-toggle value="90">90 days</mat-button-toggle>
+    <mat-button-toggle value="365">1 year</mat-button-toggle>
+    <mat-button-toggle value="all">All</mat-button-toggle>
+  </mat-button-toggle-group>
+  <span class="spacer"></span>
+  <mat-button-toggle-group
+    [value]="units()"
+    (change)="setUnits($event.value)"
+    aria-label="Units"
+    hideSingleSelectionIndicator
+  >
+    <mat-button-toggle value="imperial">lb · in</mat-button-toggle>
+    <mat-button-toggle value="metric">kg · cm</mat-button-toggle>
+  </mat-button-toggle-group>
+</div>
+
+<!-- ========================================================= BLOOD PRESSURE -->
+<section class="vital-card" aria-labelledby="bp-title">
+  <header class="card-head">
+    <mat-icon class="head-icon">monitor_heart</mat-icon>
+    <h2 id="bp-title">Blood pressure</h2>
+    <span class="spacer"></span>
+    @if (bpInsights()) {
+      <mat-button-toggle-group
+        class="standard-toggle"
+        [value]="bpStandard()"
+        (change)="setBpStandard($event.value)"
+        aria-label="Blood pressure guideline"
+        hideSingleSelectionIndicator
+      >
+        <mat-button-toggle value="aha" matTooltip="2025 AHA/ACC guideline">US</mat-button-toggle>
+        <mat-button-toggle value="esc" matTooltip="2024 ESC guideline">Europe</mat-button-toggle>
+      </mat-button-toggle-group>
+    }
+    <mat-slide-toggle [checked]="bpInsights()" (change)="setBpInsights($event.checked)">
+      Show categories
+    </mat-slide-toggle>
+    <button mat-flat-button color="primary" (click)="add('bp')">
+      <mat-icon>add</mat-icon> Add reading
+    </button>
+  </header>
+
+  @if (!loaded()) {
+    <p class="muted pad">Loading…</p>
+  } @else if (allBp().length === 0) {
+    <div class="empty-state">
+      <mat-icon>monitor_heart</mat-icon>
+      <p>No blood pressure readings yet.</p>
+    </div>
+  } @else {
+    <div class="stats">
+      @if (latestBp(); as l) {
+        <div class="stat">
+          <span class="stat-label">Latest</span>
+          <span class="stat-value">{{ l.systolic }}/{{ l.diastolic }} <small>mmHg</small></span>
+          <span class="stat-sub">
+            @if (l.pulse) {
+              Pulse {{ l.pulse }} bpm ·
+            }
+            {{ fmtAt(l.measured_at) }}
+          </span>
+        </div>
+      }
+      @if (bpAverage(); as a) {
+        <div class="stat">
+          <span class="stat-label">Average, {{ a.count }} reading{{ a.count === 1 ? '' : 's' }}</span>
+          <span class="stat-value">{{ a.systolic }}/{{ a.diastolic }} <small>mmHg</small></span>
+          @if (a.pulse) {
+            <span class="stat-sub">Pulse {{ a.pulse }} bpm</span>
+          }
+        </div>
+      } @else {
+        <div class="stat">
+          <span class="stat-label">Average</span>
+          <span class="stat-sub">No readings in this range</span>
+        </div>
+      }
+      @if (bpInsights() && bpAverageClass(); as c) {
+        <div class="stat category">
+          @if (isClassified(c)) {
+            <span class="stat-label">Average falls in</span>
+            <span class="category-name">
+              <span class="dot" [style.background]="toneColor[c.tone]"></span>{{ c.label }}
+            </span>
+            <span class="stat-sub">{{ c.range }} · {{ c.source }}</span>
+            <div class="scale" aria-hidden="true" [style.grid-template-columns]="'repeat(' + bpLevels().length + ', 1fr)'">
+              @for (lvl of bpLevels(); track lvl.key; let i = $index) {
+                <span class="seg" [style.background]="toneColor[lvl.tone]" [matTooltip]="lvl.label + ': ' + lvl.range">
+                  @if (i === bpScaleIndex()) {
+                    <span class="marker"></span>
+                  }
+                </span>
+              }
+            </div>
+          } @else {
+            <span class="stat-label">Category</span>
+            <span class="stat-sub">{{ c.reason }}</span>
+          }
+        </div>
+      }
+    </div>
+
+    @if (bp().length > 0) {
+      <app-trend-chart
+        [series]="bpSeries()"
+        [refLines]="bpRefLines()"
+        unit="mmHg"
+        ariaLabel="Systolic and diastolic blood pressure over time"
+      />
+    }
+
+    @if (bpDesc().length > 0) {
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>When</th>
+            <th class="num">Reading</th>
+            <th class="num">Pulse</th>
+            @if (bpInsights()) {
+              <th>Category</th>
+            }
+            <th>Note</th>
+            <th><span class="cdk-visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (v of bpDesc(); track v.id) {
+            <tr>
+              <td class="when">{{ fmtAt(v.measured_at) }}</td>
+              <td class="num strong">{{ v.systolic }}/{{ v.diastolic }}</td>
+              <td class="num">{{ v.pulse ?? '—' }}</td>
+              @if (bpInsights()) {
+                <td>
+                  @let c = bpClass(v);
+                  @if (isClassified(c)) {
+                    <span class="chip"><span class="dot" [style.background]="toneColor[c.tone]"></span>{{ c.label }}</span>
+                  } @else {
+                    <span class="muted">—</span>
+                  }
+                </td>
+              }
+              <td class="muted">{{ v.notes || '' }}</td>
+              <td class="row-actions">
+                <button mat-icon-button (click)="edit(v)" aria-label="Edit reading"><mat-icon>edit</mat-icon></button>
+                <button mat-icon-button (click)="remove(v)" aria-label="Delete reading"><mat-icon>delete</mat-icon></button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+
+    @if (bpInsights()) {
+      <p class="footnote">
+        @if (bpStandard() === 'esc') {
+          Adult categories follow the 2024 ESC guideline used in Europe. It starts calling it
+          hypertension at 140/90, ten points later than the US guideline, but its wide "elevated" band
+          (120–139 or 70–89) can still warrant treatment for people at high cardiovascular risk.
+          Ages 13–17 use the US AAP 2017 guideline, because the ESC guideline covers adults only.
+        } @else {
+          Categories follow the 2025 AHA/ACC guideline used in the US (and AAP 2017 for ages 13–17,
+          which uses the same cut-offs).
+        }
+        When the two numbers fall in different categories, the higher one counts. One high reading
+        isn't a diagnosis: doctors use the average of two or more readings taken on two or more
+        occasions. "Low" (below 90/60) is a common reference point, not a guideline category.
+      </p>
+    }
+  }
+</section>
+
+<!-- ============================================================= HEART RATE -->
+<section class="vital-card" aria-labelledby="hr-title">
+  <header class="card-head">
+    <mat-icon class="head-icon">favorite</mat-icon>
+    <h2 id="hr-title">Heart rate</h2>
+    <span class="spacer"></span>
+    <mat-slide-toggle [checked]="hrInsights()" (change)="setHrInsights($event.checked)">
+      Show ranges
+    </mat-slide-toggle>
+    <button mat-flat-button color="primary" (click)="add('hr')">
+      <mat-icon>add</mat-icon> Add heart rate
+    </button>
+  </header>
+
+  @if (!loaded()) {
+    <p class="muted pad">Loading…</p>
+  } @else if (allHr().length === 0) {
+    <div class="empty-state">
+      <mat-icon>favorite</mat-icon>
+      <p>No heart rate readings yet. A pulse entered with a blood pressure reading shows up here too.</p>
+    </div>
+  } @else {
+    <div class="stats">
+      @if (latestHr(); as l) {
+        <div class="stat">
+          <span class="stat-label">Latest</span>
+          <span class="stat-value">{{ l.pulse }} <small>bpm</small></span>
+          <span class="stat-sub">{{ fmtAt(l.measured_at) }}</span>
+        </div>
+      }
+      @if (hrStats(); as st) {
+        <div class="stat">
+          <span class="stat-label">Average, {{ st.count }} reading{{ st.count === 1 ? '' : 's' }}</span>
+          <span class="stat-value">{{ st.avg }} <small>bpm</small></span>
+          <span class="stat-sub">Low {{ st.min }} · high {{ st.max }}</span>
+        </div>
+      } @else {
+        <div class="stat">
+          <span class="stat-label">Average</span>
+          <span class="stat-sub">No readings in this range</span>
+        </div>
+      }
+      @if (hrInsights() && hrAverageClass(); as c) {
+        <div class="stat category">
+          <span class="stat-label">Average is</span>
+          <span class="category-name">
+            <span class="dot" [style.background]="toneColor[c.tone]"></span>{{ c.label }}
+          </span>
+          <span class="stat-sub">{{ c.range }} · {{ c.source }}</span>
+        </div>
+      }
+    </div>
+
+    @if (hr().length > 0) {
+      <app-trend-chart
+        [series]="hrSeries()"
+        [bands]="hrBands()"
+        unit="bpm"
+        ariaLabel="Resting heart rate over time"
+      />
+    }
+
+    @if (hrDesc().length > 0) {
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>When</th>
+            <th class="num">Heart rate</th>
+            @if (hrInsights()) {
+              <th>Range</th>
+            }
+            <th>Logged with</th>
+            <th>Note</th>
+            <th><span class="cdk-visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (v of hrDesc(); track v.id) {
+            <tr>
+              <td class="when">{{ fmtAt(v.measured_at) }}</td>
+              <td class="num strong">{{ v.pulse }} bpm</td>
+              @if (hrInsights()) {
+                <td>
+                  @let c = hrClass(v);
+                  <span class="chip"><span class="dot" [style.background]="toneColor[c.tone]"></span>{{ c.label }}</span>
+                </td>
+              }
+              <td class="muted">{{ v.kind === 'bp' ? 'BP ' + v.systolic + '/' + v.diastolic : 'On its own' }}</td>
+              <td class="muted">{{ v.notes || '' }}</td>
+              <td class="row-actions">
+                @if (v.kind === 'bp') {
+                  <button mat-icon-button (click)="edit(v)" aria-label="Edit the blood pressure reading this pulse belongs to" matTooltip="Edit the blood pressure reading">
+                    <mat-icon>edit</mat-icon>
+                  </button>
+                } @else {
+                  <button mat-icon-button (click)="edit(v)" aria-label="Edit heart rate"><mat-icon>edit</mat-icon></button>
+                  <button mat-icon-button (click)="remove(v)" aria-label="Delete heart rate"><mat-icon>delete</mat-icon></button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+
+    @if (hrInsights()) {
+      <p class="footnote">
+        Resting heart rate, taken after sitting quietly for five minutes. Adults: 60–100 bpm (AHA).
+        Children: AHA Pediatric Advanced Life Support ranges for their age. Below 60 is common and
+        healthy in fit people and on beta-blockers; it matters mainly with dizziness, fainting or
+        tiredness. Within the normal range, large studies tie a lower resting rate to lower
+        cardiovascular risk, so a steady climb over months is worth noting even under 100.
+      </p>
+    }
+  }
+</section>
+
+<!-- ================================================================= WEIGHT -->
+<section class="vital-card" aria-labelledby="weight-title">
+  <header class="card-head">
+    <mat-icon class="head-icon">monitor_weight</mat-icon>
+    <h2 id="weight-title">Weight</h2>
+    <span class="spacer"></span>
+    <mat-slide-toggle [checked]="weightInsights()" (change)="setWeightInsights($event.checked)">
+      Show BMI &amp; weight class
+    </mat-slide-toggle>
+    <button mat-flat-button color="primary" (click)="add('weight')">
+      <mat-icon>add</mat-icon> Add weight
+    </button>
+  </header>
+
+  @if (!loaded()) {
+    <p class="muted pad">Loading…</p>
+  } @else if (allWeight().length === 0) {
+    <div class="empty-state">
+      <mat-icon>monitor_weight</mat-icon>
+      <p>No weight readings yet.</p>
+    </div>
+  } @else {
+    <div class="stats">
+      @if (latestWeight(); as l) {
+        <div class="stat">
+          <span class="stat-label">Latest</span>
+          <span class="stat-value">{{ kgDisplay(l.v.weight_kg!) }} <small>{{ weightUnit() }}</small></span>
+          <span class="stat-sub">{{ fmtAt(l.v.measured_at) }}</span>
+        </div>
+      }
+      @if (weightStats(); as s) {
+        @if (s.change) {
+          <div class="stat">
+            <span class="stat-label">Change in range</span>
+            <span class="stat-value">{{ s.change }}</span>
+            <span class="stat-sub">{{ s.count }} readings</span>
+          </div>
+        }
+        <div class="stat">
+          <span class="stat-label">Range low · high · avg</span>
+          <span class="stat-sub big">{{ s.min }} · {{ s.max }} · {{ s.avg }}</span>
+        </div>
+      } @else {
+        <div class="stat">
+          <span class="stat-label">In range</span>
+          <span class="stat-sub">No readings in this range</span>
+        </div>
+      }
+    </div>
+
+    @if (weightInsights() && weightInsight(); as ins) {
+      <div class="insights">
+        <div class="insight">
+          <span class="stat-label">BMI</span>
+          @if (ins.row.bmi; as b) {
+            <span class="stat-value">{{ b.bmi.toFixed(1) }}</span>
+            <span class="category-name">
+              <span class="dot" [style.background]="toneColor[b.tone]"></span>{{ b.label }}
+            </span>
+            <span class="stat-sub">
+              @if (b.percentile != null) {
+                {{ ordinal(b.percentile) }} percentile for age ·
+              }
+              {{ b.range }}
+            </span>
+          } @else {
+            <span class="stat-sub">{{ ins.row.bmiNote }}</span>
+          }
+        </div>
+        @if (ins.healthyRange) {
+          <div class="insight">
+            <span class="stat-label">Healthy-weight range</span>
+            <span class="stat-value small-value">{{ ins.healthyRange }}</span>
+            <span class="stat-sub">BMI 18.5–24.9 at {{ fmtHeight(ins.row.heightCm!) }}</span>
+          </div>
+        }
+        <div class="insight">
+          <span class="stat-label">Waist</span>
+          @if (ins.waistRow; as w) {
+            <span class="stat-value small-value">{{ fmtLength(w.v.waist_cm!) }}</span>
+            @if (ins.whtr && isClassified(ins.whtr)) {
+              <span class="category-name">
+                <span class="dot" [style.background]="toneColor[ins.whtr.tone]"></span>Waist-to-height: {{ ins.whtr.label }}
+              </span>
+            }
+            @if (ins.waist && isClassified(ins.waist)) {
+              <span class="category-name">
+                <span class="dot" [style.background]="toneColor[ins.waist.tone]"></span>Waist size: {{ ins.waist.label }}
+              </span>
+            }
+            <span class="stat-sub">Measured {{ fmtAt(w.v.measured_at) }}</span>
+          } @else {
+            <span class="stat-sub">
+              Add a waist measurement with a weight reading. It catches risk that BMI misses.
+            </span>
+          }
+        </div>
+      </div>
+    }
+
+    @if (weightRows().length > 0) {
+      <app-trend-chart
+        [series]="weightSeries()"
+        [bands]="weightBands()"
+        [unit]="weightUnit()"
+        [decimals]="1"
+        ariaLabel="Weight over time"
+      />
+    }
+
+    @if (weightRowsDesc().length > 0) {
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>When</th>
+            <th class="num">Weight</th>
+            @if (weightInsights()) {
+              <th class="num">BMI</th>
+              <th>Class</th>
+            }
+            <th class="num">Waist</th>
+            <th>Note</th>
+            <th><span class="cdk-visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of weightRowsDesc(); track r.v.id) {
+            <tr>
+              <td class="when">{{ fmtAt(r.v.measured_at) }}</td>
+              <td class="num strong">{{ fmtWeight(r.v.weight_kg!) }}</td>
+              @if (weightInsights()) {
+                <td class="num">{{ r.bmi ? r.bmi.bmi.toFixed(1) : '—' }}</td>
+                <td>
+                  @if (r.bmi; as b) {
+                    <span class="chip"><span class="dot" [style.background]="toneColor[b.tone]"></span>{{ b.label }}</span>
+                  } @else {
+                    <span class="muted">—</span>
+                  }
+                </td>
+              }
+              <td class="num">{{ r.v.waist_cm != null ? fmtLength(r.v.waist_cm) : '—' }}</td>
+              <td class="muted">{{ r.v.notes || '' }}</td>
+              <td class="row-actions">
+                <button mat-icon-button (click)="edit(r.v)" aria-label="Edit weight"><mat-icon>edit</mat-icon></button>
+                <button mat-icon-button (click)="remove(r.v)" aria-label="Delete weight"><mat-icon>delete</mat-icon></button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+
+    @if (weightInsights()) {
+      <p class="footnote">
+        Adults 20+ use WHO/CDC BMI classes. Ages 2–19 use CDC BMI-for-age percentiles for their sex,
+        with the CDC's 2022 severe-obesity classes (120% and 140% of the 95th percentile). BMI can
+        misjudge muscular, older and some ethnic groups, so NICE (2025) and the 2025 Lancet Commission
+        on obesity advise checking it against waist size. Waist-to-height under 0.5 is the healthy
+        target.
+      </p>
+    }
+  }
+</section>
