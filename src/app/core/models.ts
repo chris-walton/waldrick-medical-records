@@ -12,6 +12,8 @@ export interface FamilyMember {
   relationship: string | null;
   notes: string | null;
   color: string | null;
+  /** Current height in cm, used for BMI when a weight reading has no height of its own. */
+  height_cm: number | null;
   photo_r2_key: string | null;
   created_at: string;
   updated_at: string;
@@ -106,6 +108,26 @@ export interface AlertItem {
   family_member_name?: string | null;
   created_at?: string;
   updated_at?: string;
+}
+
+export type VitalKind = 'bp' | 'hr' | 'weight';
+
+/** A blood pressure, heart rate or weight reading. Stored metric; see migrations/0005_add_vitals.sql. */
+export interface Vital {
+  id: string;
+  family_member_id: string;
+  kind: VitalKind;
+  /** Wall-clock time of the reading, 'YYYY-MM-DDTHH:MM' with no time zone. */
+  measured_at: string;
+  systolic: number | null;
+  diastolic: number | null;
+  pulse: number | null;
+  weight_kg: number | null;
+  height_cm: number | null;
+  waist_cm: number | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface Identity {

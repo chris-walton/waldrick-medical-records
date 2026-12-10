@@ -10,6 +10,7 @@ import records from './routes/records';
 import schedule from './routes/schedule';
 import documents from './routes/documents';
 import alerts from './routes/alerts';
+import vitals from './routes/vitals';
 
 // Every /api request is authenticated by Cloudflare Access (see auth.ts).
 // csrf() rejects form-encoded, multipart and text/plain writes unless they come from
@@ -25,6 +26,7 @@ api.route('/records', records);
 api.route('/schedule', schedule);
 api.route('/documents', documents);
 api.route('/alerts', alerts);
+api.route('/vitals', vitals);
 
 const app = new Hono<Ctx>();
 app.route('/api', api);

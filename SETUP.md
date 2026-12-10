@@ -58,7 +58,9 @@ pnpm db:migrate:remote    # applies to the real D1
 
 Migrations live in `migrations/` and are applied in order. `0002_seed_record_types.sql`
 seeds the seven built-in record types (immunization, medication, allergy, condition,
-lab result, visit, vitals).
+lab result, visit, vitals). `0005_add_vitals.sql` adds the `vitals` table (blood pressure,
+heart rate and weight readings) and `family_members.height_cm`; run the migrate commands again after
+pulling it.
 
 ## 5. First deploy
 
@@ -157,6 +159,11 @@ pnpm exec wrangler d1 execute waldrick-medical --local --command "SELECT * FROM 
 4. Use the alert's / schedule row's **✓** to mark it done — a completed record is logged and
    the alert clears.
 5. **Documents** tab → upload a file, then open it (it streams back from R2).
+6. **Vitals** tab → add a blood pressure reading (e.g. 126/92) → it plots on the chart and,
+   with **Show categories** on, is labelled *Stage 2 hypertension*. Set the member's height
+   in **Edit**, add two weights, and turn on **Show BMI & weight class** to see BMI, the
+   shaded weight classes and the healthy-weight range. The BP reading's pulse also appears
+   on the **Heart rate** card, where **Add heart rate** logs one on its own.
 
 ---
 
@@ -177,7 +184,8 @@ that type immediately get a dynamic form and their own view — no code or schem
 | SPA + API host | One Worker. `wrangler.jsonc` `assets.run_worker_first: ["/api/*"]` sends only API calls to the Worker; everything else is static assets, with `not_found_handling: "single-page-application"` for deep links. |
 | API            | Hono app in `worker/index.ts`, routes in `worker/routes/*.ts`. |
 | Auth           | `worker/auth.ts` — validates the `Cf-Access-Jwt-Assertion` JWT with `jose` against `${TEAM_DOMAIN}/cdn-cgi/access/certs`, checking issuer + `POLICY_AUD`. Dev bypass guarded by `DEV_MODE` and a loopback-client check. `csrf()` runs first and rejects cross-site form, multipart and text/plain writes. |
-| Database       | D1 (`DB` binding). Schema in `migrations/0001_init.sql`. |
+| Database       | D1 (`DB` binding). Schema in `migrations/0001_init.sql` plus later migrations. |
+| Vitals         | Blood pressure, heart rate and weight readings in the `vitals` table (metric units; `measured_at` is wall-clock `YYYY-MM-DDTHH:MM`). Categories are computed in the browser by `src/app/core/health-metrics.ts`: 2025 AHA/ACC blood pressure stages (or 2024 ESC categories via the US/Europe toggle), WHO/CDC adult BMI, CDC BMI-for-age percentiles for ages 2–19 (`cdc-bmi-lms.ts`, generated from CDC's `bmiagerev.csv`), NICE waist-to-height ratio, resting heart rate ranges (AHA for adults, PALS by age for children). |
 | Documents      | R2 (`DOCS` binding). Bytes in R2, metadata rows in D1. Uploads are capped at 25 MB. Only PDFs, raster images and plain text open inline; anything else (HTML, SVG and so on) downloads as `application/octet-stream`, so it can't run script on the app's origin. |
 | Security headers | `public/_headers` sets the CSP, `X-Frame-Options`, `nosniff` and `Referrer-Policy` on the SPA. The CSP allows no inline script, so the production build turns off critical-CSS inlining (`optimization.styles.inlineCritical: false` in `angular.json`). |
 | Frontend       | Angular 22 (standalone + signals) with Angular Material. `src/app/`. |

@@ -7,6 +7,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatButtonModule } from '@angular/material/button';
 import { ApiService } from '../../core/api.service';
 import { FamilyMember } from '../../core/models';
+import { UnitSystem, cmToIn, inToCm } from '../../core/health-metrics';
 
 export interface MemberDialogData {
   member?: FamilyMember;
@@ -75,6 +76,25 @@ export interface MemberDialogData {
           </mat-select>
         </mat-form-field>
 
+        @if (imperial) {
+          <div class="height-row">
+            <mat-form-field appearance="outline">
+              <mat-label>Height (ft)</mat-label>
+              <input matInput type="number" inputmode="numeric" [(ngModel)]="heightFt" name="hft" />
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Height (in)</mat-label>
+              <input matInput type="number" inputmode="decimal" step="0.5" [(ngModel)]="heightIn" name="hin" />
+            </mat-form-field>
+          </div>
+        } @else {
+          <mat-form-field appearance="outline">
+            <mat-label>Height</mat-label>
+            <input matInput type="number" inputmode="decimal" [(ngModel)]="heightCm" name="hcm" />
+            <span matTextSuffix>cm</span>
+          </mat-form-field>
+        }
+
         <mat-form-field appearance="outline">
           <mat-label>Blood type</mat-label>
           <input matInput [(ngModel)]="model.blood_type" name="blood" placeholder="e.g. O+" />
@@ -84,6 +104,9 @@ export interface MemberDialogData {
           <mat-label>Notes</mat-label>
           <textarea matInput rows="2" [(ngModel)]="model.notes" name="notes"></textarea>
         </mat-form-field>
+        @if (error()) {
+          <p class="severity-urgent" role="alert">{{ error() }}</p>
+        }
       </form>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
@@ -136,6 +159,11 @@ export interface MemberDialogData {
       .swatch.selected {
         outline-color: #1a1a1a;
       }
+      .height-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
     `,
   ],
 })
@@ -147,6 +175,7 @@ export class MemberDialog {
   protected readonly relationships = ['Mother', 'Father', 'Child'];
   protected readonly editing = !!this.data.member;
   protected saving = signal(false);
+  protected error = signal('');
 
   /** Avatar swatch palette. First entry is the app-wide default. */
   protected readonly colors = [
@@ -173,6 +202,39 @@ export class MemberDialog {
     color: this.data.member?.color ?? null,
   };
 
+  /** Height entry follows the unit choice on the Vitals tab; stored in cm. */
+  protected readonly imperial = this.readUnits() === 'imperial';
+  protected heightFt: number | null = null;
+  protected heightIn: number | null = null;
+  protected heightCm: number | null = null;
+
+  constructor() {
+    const cm = this.data.member?.height_cm;
+    if (cm != null) {
+      // Round first so 71.97 in shows as 6 ft 0 in, not 5 ft 12 in.
+      const total = Math.round(cmToIn(cm) * 10) / 10;
+      this.heightFt = Math.floor(total / 12);
+      this.heightIn = Math.round((total - this.heightFt * 12) * 10) / 10;
+      this.heightCm = Math.round(cm * 10) / 10;
+    }
+  }
+
+  private readUnits(): UnitSystem {
+    try {
+      return localStorage.getItem('wmr.units') === 'metric' ? 'metric' : 'imperial';
+    } catch {
+      return 'imperial';
+    }
+  }
+
+  private heightCmValue(): number | null {
+    if (this.imperial) {
+      if (!this.heightFt && !this.heightIn) return null;
+      return Math.round(inToCm((this.heightFt ?? 0) * 12 + (this.heightIn ?? 0)) * 100) / 100;
+    }
+    return this.heightCm ? Number(this.heightCm) : null;
+  }
+
   /** First letter of the current name, for the live avatar preview. */
   protected get initial(): string {
     return this.model.name?.trim().charAt(0).toUpperCase() || '?';
@@ -181,12 +243,17 @@ export class MemberDialog {
   protected save(): void {
     if (!this.model.name) return;
     this.saving.set(true);
+    this.error.set('');
+    const body = { ...this.model, height_cm: this.heightCmValue() };
     const req = this.editing
-      ? this.api.updateFamilyMember(this.data.member!.id, this.model)
-      : this.api.createFamilyMember(this.model);
+      ? this.api.updateFamilyMember(this.data.member!.id, body)
+      : this.api.createFamilyMember(body);
     req.subscribe({
       next: (m) => this.ref.close(m),
-      error: () => this.saving.set(false),
+      error: (e) => {
+        this.saving.set(false);
+        this.error.set(e?.error?.error ?? 'Could not save.');
+      },
     });
   }
 }

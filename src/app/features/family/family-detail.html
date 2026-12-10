@@ -25,6 +25,9 @@
             @if (m.sex) {
               · {{ m.sex }}
             }
+            @if (m.height_cm) {
+              · {{ height(m.height_cm) }}
+            }
             @if (m.blood_type) {
               · Blood {{ m.blood_type }}
             }
@@ -142,6 +145,13 @@
               </tbody>
             </table>
           }
+        </div>
+      </mat-tab>
+
+      <!-- VITALS: blood pressure + weight -->
+      <mat-tab label="Vitals">
+        <div class="tab-body">
+          <app-vitals-panel [member]="m" />
         </div>
       </mat-tab>
 

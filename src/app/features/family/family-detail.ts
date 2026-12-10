@@ -23,6 +23,8 @@ import { MemberDialog } from './member-dialog';
 import { RecordDialog } from '../records/record-dialog';
 import { ScheduleDialog } from '../schedule/schedule-dialog';
 import { ConfirmDialog } from '../../shared/confirm-dialog';
+import { VitalsPanel } from '../vitals/vitals-panel';
+import { formatHeight } from '../../core/health-metrics';
 
 @Component({
   selector: 'app-family-detail',
@@ -37,6 +39,7 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
     MatChipsModule,
     MatProgressBarModule,
     MatTooltipModule,
+    VitalsPanel,
   ],
   templateUrl: './family-detail.html',
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -136,6 +139,17 @@ export class FamilyDetail {
     } catch {
       return '';
     }
+  }
+
+  /** Profile height in the unit chosen on the Vitals tab. */
+  protected height(cm: number): string {
+    let metric = false;
+    try {
+      metric = localStorage.getItem('wmr.units') === 'metric';
+    } catch {
+      /* default imperial */
+    }
+    return formatHeight(cm, metric ? 'metric' : 'imperial');
   }
 
   protected downloadUrl(id: string): string {
