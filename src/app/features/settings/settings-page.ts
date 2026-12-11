@@ -7,6 +7,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { ApiService } from '../../core/api.service';
+import { AuthService } from '../../core/auth.service';
+import { FamilyAccessCard } from './family-access-card';
 import { ExtraField, RecordType } from '../../core/models';
 
 @Component({
@@ -19,18 +21,26 @@ import { ExtraField, RecordType } from '../../core/models';
     MatButtonModule,
     MatIconModule,
     MatProgressBarModule,
+    FamilyAccessCard,
   ],
   template: `
     <div class="page">
       <div class="page-header">
         <div>
           <h1>Settings</h1>
-          <p class="page-subtitle">
-            Record types. Immunizations are just one type — add your own to track anything
-            (dental, vision, therapy, insurance…).
-          </p>
+          <p class="page-subtitle">Who can sign in, and the kinds of records you track.</p>
         </div>
       </div>
+
+      @if (auth.isAdmin()) {
+        <app-family-access-card class="access" />
+      }
+
+      <h2 class="section-title">Record types</h2>
+      <p class="muted section-sub">
+        Immunizations are just one type. Add your own to track anything (dental, vision, therapy,
+        insurance…).
+      </p>
 
       <div class="settings-grid">
         <mat-card>
@@ -90,6 +100,17 @@ import { ExtraField, RecordType } from '../../core/models';
   changeDetection: ChangeDetectionStrategy.Eager,
   styles: [
     `
+      .access {
+        display: block;
+        margin-bottom: 28px;
+      }
+      .section-title {
+        margin: 0;
+        font-size: 1.25rem;
+      }
+      .section-sub {
+        margin: 4px 0 16px;
+      }
       .settings-grid {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
@@ -130,6 +151,7 @@ import { ExtraField, RecordType } from '../../core/models';
 })
 export class SettingsPage {
   private api = inject(ApiService);
+  protected readonly auth = inject(AuthService);
 
   protected types = signal<RecordType[]>([]);
   protected loading = signal(true);

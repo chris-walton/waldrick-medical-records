@@ -1,62 +1,106 @@
 import { createMiddleware } from 'hono/factory';
-import { createRemoteJWKSet, jwtVerify, type JWTPayload } from 'jose';
-import type { Ctx } from './types';
+import { getCookie } from 'hono/cookie';
+import type { Context } from 'hono';
+import type { Ctx, Role } from './types';
+import { nowIso, uuid } from './db';
 
-// createRemoteJWKSet caches keys internally; we cache the set per team domain so we
-// don't rebuild it on every request.
-let cached: { domain: string; jwks: ReturnType<typeof createRemoteJWKSet> } | null = null;
-
-function jwks(teamDomain: string) {
-  if (!cached || cached.domain !== teamDomain) {
-    cached = {
-      domain: teamDomain,
-      jwks: createRemoteJWKSet(new URL(`${teamDomain}/cdn-cgi/access/certs`)),
-    };
-  }
-  return cached.jwks;
-}
+export const SESSION_COOKIE = 'cc_session';
+export const SESSION_DAYS = 365;
 
 const LOOPBACK_IPS = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 
+export interface UserRow {
+  id: string;
+  email: string;
+  role: Role;
+  family_member_id: string | null;
+}
+
+/** SHA-256 hex of a session token; only the hash is stored in D1. */
+export async function hashToken(token: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** 32 random bytes, base64url. */
+export function newToken(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+}
+
+/** True when the DEV_MODE bypass may be used for this request (loopback client only). */
+function devBypass(c: Context<Ctx>): boolean | 'refuse' {
+  if (c.env.DEV_MODE !== 'true') return false;
+  // Refuse the bypass unless the caller is on this machine, so a DEV_MODE var set by
+  // mistake on the deployed Worker fails closed instead of disabling auth. wrangler dev
+  // rewrites the URL and Host to the custom domain, so check the client IP instead:
+  // Cloudflare's edge always overwrites cf-connecting-ip, and it is never loopback there.
+  if (!LOOPBACK_IPS.has(c.req.header('cf-connecting-ip') ?? '')) return 'refuse';
+  return true;
+}
+
+/** Local dev: act as DEV_USER_EMAIL, created as an admin on first use. */
+async function devUser(c: Context<Ctx>): Promise<UserRow> {
+  const email = (c.env.DEV_USER_EMAIL || 'dev@localhost').toLowerCase();
+  const ts = nowIso();
+  await c.env.DB.prepare(
+    `INSERT INTO users (id, email, role, created_at, updated_at) VALUES (?, ?, 'admin', ?, ?)
+     ON CONFLICT(email) DO NOTHING`,
+  )
+    .bind(uuid(), email, ts, ts)
+    .run();
+  return (await c.env.DB.prepare(
+    'SELECT id, email, role, family_member_id FROM users WHERE email = ?',
+  )
+    .bind(email)
+    .first<UserRow>())!;
+}
+
 /**
- * Validates the Cloudflare Access application token on every /api request and
- * puts the caller's email on the context. In local dev (DEV_MODE=true, from
- * .dev.vars only, and only from a loopback client IP) the JWT check is skipped
- * and DEV_USER_EMAIL is used instead.
+ * Authenticates every protected /api request from the cc_session cookie that
+ * POST /api/auth/session issues after a Supabase Google sign-in. Puts the user's
+ * email, id and role on the context. In local dev (DEV_MODE=true, from .dev.vars
+ * only, and only from a loopback client IP) the cookie check is skipped and
+ * DEV_USER_EMAIL is used as an admin.
  */
-export const accessAuth = createMiddleware<Ctx>(async (c, next) => {
-  if (c.env.DEV_MODE === 'true') {
-    // Refuse the bypass unless the caller is on this machine, so a DEV_MODE var set by
-    // mistake on the deployed Worker fails closed instead of disabling auth. wrangler dev
-    // rewrites the URL and Host to the custom domain, so check the client IP instead:
-    // Cloudflare's edge always overwrites cf-connecting-ip, and it is never loopback there.
-    if (!LOOPBACK_IPS.has(c.req.header('cf-connecting-ip') ?? '')) {
-      console.error('DEV_MODE is set but the request is not from loopback; refusing it.');
-      return c.json({ error: 'Server misconfigured.' }, 500);
+export const sessionAuth = createMiddleware<Ctx>(async (c, next) => {
+  const dev = devBypass(c);
+  if (dev === 'refuse') {
+    console.error('DEV_MODE is set but the request is not from loopback; refusing it.');
+    return c.json({ error: 'Server misconfigured.' }, 500);
+  }
+
+  let user: UserRow | null = null;
+  if (dev) {
+    user = await devUser(c);
+  } else {
+    const token = getCookie(c, SESSION_COOKIE);
+    if (token) {
+      user = await c.env.DB.prepare(
+        `SELECT u.id, u.email, u.role, u.family_member_id
+           FROM sessions s JOIN users u ON u.id = s.user_id
+          WHERE s.id = ? AND s.expires_at > ?`,
+      )
+        .bind(await hashToken(token), nowIso())
+        .first<UserRow>();
     }
-    c.set('userEmail', c.env.DEV_USER_EMAIL || 'dev@localhost');
-    await next();
-    return;
   }
 
-  if (!c.env.TEAM_DOMAIN || !c.env.POLICY_AUD) {
-    return c.json({ error: 'Cloudflare Access is not configured (TEAM_DOMAIN / POLICY_AUD).' }, 500);
-  }
+  if (!user) return c.json({ error: 'Not signed in.' }, 401);
 
-  const token = c.req.header('cf-access-jwt-assertion');
-  if (!token) {
-    return c.json({ error: 'Missing Cloudflare Access token.' }, 403);
-  }
+  c.set('userEmail', user.email);
+  c.set('userId', user.id);
+  c.set('userRole', user.role);
+  await next();
+});
 
-  try {
-    const { payload } = await jwtVerify(token, jwks(c.env.TEAM_DOMAIN), {
-      issuer: c.env.TEAM_DOMAIN,
-      audience: c.env.POLICY_AUD,
-    });
-    const p = payload as JWTPayload & { email?: string };
-    c.set('userEmail', p.email || (typeof p.sub === 'string' ? p.sub : 'unknown'));
-    await next();
-  } catch {
-    return c.json({ error: 'Invalid Cloudflare Access token.' }, 403);
+/** Only admins may continue. Mount after sessionAuth. */
+export const requireAdmin = createMiddleware<Ctx>(async (c, next) => {
+  if (c.get('userRole') !== 'admin') {
+    return c.json({ error: 'Only a family admin can do that.' }, 403);
   }
+  await next();
 });

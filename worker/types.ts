@@ -3,16 +3,24 @@ export interface Bindings {
   DB: D1Database;
   DOCS: R2Bucket;
   ASSETS: Fetcher;
-  TEAM_DOMAIN: string;
-  POLICY_AUD: string;
+  /** Supabase project URL, e.g. https://abcd.supabase.co (public). */
+  SUPABASE_URL: string;
+  /** Supabase publishable (anon) key (public). */
+  SUPABASE_PUBLISHABLE_KEY: string;
+  /** Email that becomes the first admin on its first sign-in (wrangler secret). */
+  OWNER_EMAIL?: string;
   // Local-dev-only (set in .dev.vars, never on a deployed Worker):
   DEV_MODE?: string;
   DEV_USER_EMAIL?: string;
 }
 
+export type Role = 'admin' | 'member';
+
 /** Values set on the Hono context by middleware. */
 export interface Variables {
   userEmail: string;
+  userId: string;
+  userRole: Role;
 }
 
 export type Ctx = { Bindings: Bindings; Variables: Variables };

@@ -57,7 +57,7 @@ There's no separate "Health Store". The Google Play Store only matters if people
 ## Server side (as sketched for the Waldrick Medical Records Worker)
 
 - A new D1 migration adding a daily metrics table, for example `health_daily (member_id, date, steps, sleep_minutes, sleep_score, energy_score, resting_hr, source, updated_at)` with a unique key on `(member_id, date)` so re-syncs upsert.
-- A write route under the `/api` Hono app (behind `accessAuth`) that whitelists columns with `pick(body, FIELDS)`.
+- A write route under the `/api` Hono app (behind `sessionAuth`) that whitelists columns with `pick(body, FIELDS)`.
 - A Cloudflare Access service token plus a policy allowing it on the API path.
 - A UI view to chart the metrics per family member.
 - Store dates as UTC `YYYY-MM-DD`, keyed to the day the user experienced. Sleep belongs to the wake-up date.
