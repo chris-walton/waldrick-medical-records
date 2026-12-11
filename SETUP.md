@@ -1,10 +1,10 @@
 # Setup & Deployment Runbook
 
 CorgiCare (repo and Cloudflare resources named `waldrick-*`) is a single Cloudflare Worker that serves an Angular SPA **and**
-a `/api/*` JSON API, backed by **D1** (database), **R2** (documents) and **Cloudflare
-Access** (authentication).
+a `/api/*` JSON API, backed by **D1** (database), **R2** (documents) and **Google sign-in
+through Supabase** (authentication), limited to invited Gmail addresses.
 
-This runbook takes you from a fresh clone to a deployed, Access-protected app.
+This runbook takes you from a fresh clone to a deployed app behind Google sign-in.
 
 ---
 
@@ -13,8 +13,9 @@ This runbook takes you from a fresh clone to a deployed, Access-protected app.
 - **Node 20+** and **pnpm** (this project uses pnpm; a `pnpm-workspace.yaml` approves the
   native build scripts — esbuild, workerd, sharp — so `pnpm install` runs them without
   prompting. If you ever see an "ignored build scripts" notice, run `pnpm approve-builds`.)
-- A **Cloudflare account** (Free tier works for D1/R2 at small scale — confirm current limits)
-  with **Zero Trust** enabled for Cloudflare Access.
+- A **Cloudflare account** (Free tier works for D1/R2 at small scale — confirm current limits).
+- A **Supabase project** (Free tier is fine; only Supabase Auth is used, no Supabase database
+  tables) and a **Google Cloud** project for the OAuth client — see step 6.
 - The zones **`waldrickservices.com`** and **`waldricks.family`** must be active in this same
   Cloudflare account (the app is served at **`medical.waldrickservices.com`** and
   **`corgicare.waldricks.family`** via Workers Custom Domains — see step 5).
@@ -65,8 +66,8 @@ pulling it.
 
 ## 5. First deploy
 
-Deploy once so the Worker and its Custom Domain exist (Access is attached to the domain in the
-next step). Because `wrangler.jsonc` declares the `medical.waldrickservices.com` and
+Deploy once so the Worker and its Custom Domains exist (sign-in is configured in the next
+step; until then the login page says sign-in isn't set up and the API refuses everything). Because `wrangler.jsonc` declares the `medical.waldrickservices.com` and
 `corgicare.waldricks.family` Custom Domains, this deploy also creates the DNS records and
 provisions the TLS certificates automatically:
 
@@ -78,32 +79,75 @@ pnpm run deploy    # builds the Angular app, then `wrangler deploy`
 The app will be reachable at **`https://medical.waldrickservices.com`** and
 **`https://corgicare.waldricks.family`** once the certificates finish provisioning (usually a minute or two; it can take longer on first issuance).
 `wrangler.jsonc` sets `workers_dev: false` and `preview_urls: false`, so there is no
-`workers.dev` or preview URL: those would sit outside Cloudflare Access.
+`workers.dev` or preview URL: their origins aren't in Supabase's redirect allow list.
 
-## 6. Protect it with Cloudflare Access
+## 6. Set up Google sign-in (Supabase)
 
-1. In the **Zero Trust dashboard** → **Access → Applications → Add an application →
-   Self-hosted**.
-2. Set the application domain to **`medical.waldrickservices.com`** (the Custom Domain from
-   step 5), then **Add public hostname** for **`corgicare.waldricks.family`** on the same
-   application. Both hostnames must live on one application: the Worker verifies a single
-   `POLICY_AUD`, so a hostname on a separate Access application gets 401s from `/api/*`, and a
-   hostname with no Access application serves the SPA shell to anyone.
-3. Add a **policy** allowing your household (e.g. an *Emails* rule listing each person's
-   email, or an *Email domain* rule).
-4. Still in the application (**Access controls → Applications → Edit**), open the
-   **Additional settings** tab (labelled **Advanced settings** in older dashboards) and scroll
-   to **Cookie settings**. Set **SameSite attribute** to
-   **Lax** (not Strict, which can cause redirect loops) and turn on **HttpOnly**. Access
-   defaults to SameSite None. The Worker also rejects cross-site form posts (`csrf()` in
-   `worker/index.ts`), but Lax stops the browser sending the Access cookie on them at all.
-5. After creating it, open the application's **settings** and copy the **Application Audience
-   (AUD) tag**.
-6. In **`wrangler.jsonc`** set:
-   - `POLICY_AUD` → the AUD tag
-   - `TEAM_DOMAIN` → `https://<your-team-name>.cloudflareaccess.com`
+Sign-in flow: the login page sends the browser to Supabase's Google sign-in. Supabase sends it
+back to `/auth/callback` with an access token, which the page posts to `POST /api/auth/session`.
+The Worker asks Supabase who the token belongs to, checks the email against the `users` table
+(invited people) or `OWNER_EMAIL`, and sets its own `cc_session` cookie (HttpOnly, Secure,
+SameSite=Lax, 1 year, set by `SESSION_DAYS` in `worker/auth.ts`). Every other `/api` call needs that cookie. Supabase's own session is
+revoked straight away; it's only used to prove the Google account.
 
-   These are non-secret identifiers, so keeping them in `wrangler.jsonc` `vars` is fine.
+1. **Supabase project.** At <https://supabase.com/dashboard> create a project (any name, e.g.
+   `corgicare`; pick a region near you; the database password isn't used by this app). Open
+   **Authentication → Sign In / Providers → Google** and copy the **Callback URL**,
+   `https://<project-ref>.supabase.co/auth/v1/callback`. You need it in Google Cloud.
+   Leave that page open.
+2. **Google Cloud project and OAuth client** (from scratch):
+   1. Go to <https://console.cloud.google.com> and sign in with your Google account. Accept the
+      terms if asked. No billing account is needed.
+   2. Project picker (top bar) → **New project**. Name it `CorgiCare`, location *No organization*
+      (or your org) → **Create**, then select the new project in the picker.
+   3. Menu → **APIs & Services → OAuth consent screen** (opens **Google Auth Platform**) →
+      **Get started**:
+      - **App information:** App name `CorgiCare`, User support email = your Gmail.
+      - **Audience:** *External* (anyone with a Google account can reach the consent screen;
+        the app itself only admits invited emails).
+      - **Contact information:** your email. Agree to the policy → **Create**.
+   4. **Branding** (left nav). Google won't let you publish until this page is complete:
+      - **App home page:** `https://corgicare.waldricks.family`
+      - **Privacy policy link:** `https://corgicare.waldricks.family/privacy`
+      - **Terms of service link:** `https://corgicare.waldricks.family/terms`
+      - Both are public static pages (`public/privacy.html`, `public/terms.html`; Workers static
+        assets serve `/privacy` from `privacy.html`). Deploy before Google reviews them.
+      - **Authorized domains:** `waldricks.family`, `waldrickservices.com` and
+        `<project-ref>.supabase.co`.
+      - **Developer contact information:** your email.
+      - Skip the logo: uploading one makes Google require brand verification before it's shown.
+      - **Save**.
+   5. **Data Access** → **Add or remove scopes**: tick `openid`, `.../auth/userinfo.email` and
+      `.../auth/userinfo.profile` → **Update** → **Save**. These are non-sensitive, so no Google
+      verification is needed.
+   6. **Audience** → **Publish app** → confirm, so it's *In production*. (While it's in
+      *Testing*, only Gmail addresses listed under **Test users**, up to 100, can sign in.)
+   7. **Clients** → **Create client** → Application type *Web application*, name
+      `CorgiCare (Supabase)`. Under **Authorized redirect URIs** add the Supabase Callback URL
+      from step 1. **Authorized JavaScript origins** can stay empty. → **Create**.
+   8. Copy the **Client ID** and **Client secret** (download the JSON too: newer consoles show
+      the secret only once). No Google APIs need enabling.
+3. **Supabase Google provider.** Back on Supabase → **Authentication → Sign In / Providers →
+   Google**: enable it, paste the Google **Client ID** and **Client secret** → **Save**.
+4. **Supabase redirect allow list.** **Authentication → URL Configuration**: set **Site URL**
+   to `https://corgicare.waldricks.family` and add these **Redirect URLs**:
+   - `https://corgicare.waldricks.family/auth/callback`
+   - `https://medical.waldrickservices.com/auth/callback`
+   - `http://localhost:4200/auth/callback` and `http://localhost:8787/auth/callback` (local)
+5. **Worker settings.** In `wrangler.jsonc` `vars`, set `SUPABASE_URL`
+   (`https://<project-ref>.supabase.co`) and `SUPABASE_PUBLISHABLE_KEY` (Supabase → **Project
+   Settings → API Keys**, the publishable/anon key). Both are public by design.
+6. **First admin.** Set your own Gmail as the owner. It's a secret so the address stays out of
+   the repo:
+
+   ```bash
+   pnpm exec wrangler secret put OWNER_EMAIL     # e.g. you@gmail.com
+   ```
+
+   The first time that account signs in it's created as an admin. After that, invite everyone
+   else in the app (step 8).
+7. **Apply the users/sessions migration** if you haven't: `pnpm db:migrate:remote` (adds
+   `users` and `sessions`, from `migrations/0006_users_and_sessions.sql`).
 
 ## 7. Redeploy
 
@@ -111,17 +155,33 @@ The app will be reachable at **`https://medical.waldrickservices.com`** and
 pnpm run deploy
 ```
 
-Visit the URL — you'll be redirected to your identity provider by Access, and after signing
-in the app loads. The Worker independently validates the Access JWT on every `/api` request
-(`worker/auth.ts`), so the API can't be reached without a valid Access session.
+Visit the URL: you land on the CorgiCare login page. **Sign in with Google** with the
+`OWNER_EMAIL` account and the app loads.
+
+If this deployment was previously behind **Cloudflare Access**, delete that Access
+application (Zero Trust → Access → Applications) now, otherwise everyone has to sign in twice
+and invited people who aren't in the Access policy are blocked before they reach the login page.
+
+## 8. Invite the family
+
+**Settings → Family access** (admins only) lists every family member:
+
+- Type a family member's Gmail address and press **Invite**. They can sign in straight away;
+  no email is sent, so tell them the URL.
+- Link your own account to your family member with **This is…** under *Not linked to a family
+  member*.
+- Change someone's **Role** to *Admin* to let them manage access too. Members see and edit all
+  family records but can't open Family access. You can't demote or remove yourself, and there's
+  always at least one admin.
+- **Remove access** deletes the user and their sessions, so they're signed out immediately.
 
 ---
 
 ## Local development
 
-Cloudflare Access only runs in front of the deployed Worker, so locally the Worker uses a
-**dev bypass**: when `DEV_MODE=true` it skips JWT verification and treats the request as
-authenticated by `DEV_USER_EMAIL`. This is configured in **`.dev.vars`** (gitignored) and is
+Locally the Worker uses a **dev bypass** so you don't need Supabase: when `DEV_MODE=true` it
+skips the session cookie and treats the request as `DEV_USER_EMAIL`, created as an admin in
+the local `users` table on first use. This is configured in **`.dev.vars`** (gitignored) and is
 never present on the deployed Worker. The bypass only works when `cf-connecting-ip` is a
 loopback address, which is true under `wrangler dev` and never on Cloudflare's edge (it always
 sets that header to the real client IP). Anywhere else the Worker answers every `/api` request
@@ -188,12 +248,12 @@ that type immediately get a dynamic form and their own view — no code or schem
 | -------------- | ----- |
 | SPA + API host | One Worker. `wrangler.jsonc` `assets.run_worker_first: ["/api/*"]` sends only API calls to the Worker; everything else is static assets, with `not_found_handling: "single-page-application"` for deep links. |
 | API            | Hono app in `worker/index.ts`, routes in `worker/routes/*.ts`. |
-| Auth           | `worker/auth.ts` — validates the `Cf-Access-Jwt-Assertion` JWT with `jose` against `${TEAM_DOMAIN}/cdn-cgi/access/certs`, checking issuer + `POLICY_AUD`. Dev bypass guarded by `DEV_MODE` and a loopback-client check. `csrf()` runs first and rejects cross-site form, multipart and text/plain writes. |
+| Auth           | Google sign-in through Supabase (step 6). `worker/routes/auth.ts` (public: `/api/auth/config`, `/session`, `/logout`) checks the Supabase token with Supabase's `/auth/v1/user`, admits only `users` rows or `OWNER_EMAIL`, and sets the `cc_session` cookie; D1 stores only its SHA-256. `sessionAuth` in `worker/auth.ts` guards every other `/api` route; `requireAdmin` guards `/api/users`. Dev bypass guarded by `DEV_MODE` and a loopback-client check. `csrf()` runs first and rejects cross-site form, multipart and text/plain writes. The SPA's `authGuard` sends signed-out visitors to `/login`; the SPA shell itself is static and holds no data. |
 | Database       | D1 (`DB` binding). Schema in `migrations/0001_init.sql` plus later migrations. |
 | Vitals         | Blood pressure, heart rate and weight readings in the `vitals` table (metric units; `measured_at` is wall-clock `YYYY-MM-DDTHH:MM`). Categories are computed in the browser by `src/app/core/health-metrics.ts`: 2025 AHA/ACC blood pressure stages (or 2024 ESC categories via the US/Europe toggle), WHO/CDC adult BMI, CDC BMI-for-age percentiles for ages 2–19 (`cdc-bmi-lms.ts`, generated from CDC's `bmiagerev.csv`), NICE waist-to-height ratio, resting heart rate ranges (AHA for adults, PALS by age for children). |
 | Documents      | R2 (`DOCS` binding). Bytes in R2, metadata rows in D1. Uploads are capped at 25 MB. Only PDFs, raster images and plain text open inline; anything else (HTML, SVG and so on) downloads as `application/octet-stream`, so it can't run script on the app's origin. |
 | Security headers | `public/_headers` sets the CSP, `X-Frame-Options`, `nosniff` and `Referrer-Policy` on the SPA. The CSP allows no inline script, so the production build turns off critical-CSS inlining (`optimization.styles.inlineCritical: false` in `angular.json`). |
 | Frontend       | Angular 22 (standalone + signals) with Angular Material. `src/app/`. |
 
-Visibility is **household-shared**: any Access-authorized user sees every family member's
-records.
+Visibility is **household-shared**: any invited user sees every family member's records.
+Only admins manage who can sign in.

@@ -11,8 +11,10 @@
   background: var(--bg-dark-ink);
   color: #fff;
   border-bottom: 3px solid var(--brand-primary);
+  /* Material styles toolbar buttons from these two tokens, not the button tokens. */
+  --mat-toolbar-container-background-color: var(--bg-dark-ink);
+  --mat-toolbar-container-text-color: #fff;
   --mat-icon-button-icon-color: #fff;
-  --mat-button-text-label-text-color: #fff;
   --mat-icon-button-state-layer-color: #fff;
   --mat-button-text-state-layer-color: #fff;
 }
@@ -129,4 +131,40 @@
   .user-email {
     display: none;
   }
+}
+
+.sidenav-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.sidenav-footer {
+  margin-top: auto;
+  padding: 16px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.signed-in {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 10px;
+  min-width: 0;
+}
+
+.signed-in-label {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.signed-in-name {
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sign-out {
+  width: 100%;
 }

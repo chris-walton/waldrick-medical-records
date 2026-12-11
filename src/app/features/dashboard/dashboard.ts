@@ -8,6 +8,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { ApiService } from '../../core/api.service';
+import { AuthService } from '../../core/auth.service';
 import { AlertItem, FamilyMember, ScheduleItem } from '../../core/models';
 
 @Component({
@@ -26,7 +27,11 @@ import { AlertItem, FamilyMember, ScheduleItem } from '../../core/models';
       <section class="hero" aria-labelledby="welcome-title">
         <div class="hero-copy">
           <p class="hero-eyebrow">{{ greeting }} 👋</p>
-          <h1 id="welcome-title">Welcome to <span class="hero-brand">CorgiCare</span></h1>
+          <h1 id="welcome-title">
+            Welcome to <span class="hero-brand">CorgiCare</span>@if (viewerName(); as name) {,
+              <span class="hero-name">{{ name }}</span>
+            }
+          </h1>
           @if (!loading()) {
             <p class="hero-status">{{ statusLine() }}</p>
             <div class="hero-stats">
@@ -182,6 +187,9 @@ import { AlertItem, FamilyMember, ScheduleItem } from '../../core/models';
         line-height: 1.05;
         font-weight: 700;
         color: var(--text-primary);
+      }
+      .hero-name {
+        white-space: nowrap;
       }
       .hero-brand {
         color: var(--brand-primary);
@@ -387,6 +395,15 @@ import { AlertItem, FamilyMember, ScheduleItem } from '../../core/models';
 })
 export class Dashboard {
   private api = inject(ApiService);
+  private auth = inject(AuthService);
+
+  /** First name of the linked family member, else the part of the email before @. */
+  protected viewerName = computed(() => {
+    const me = this.auth.identity();
+    if (!me) return '';
+    if (me.family_member_name) return this.firstName(me.family_member_name);
+    return me.email.split('@')[0];
+  });
 
   protected alerts = signal<AlertItem[]>([]);
   protected members = signal<FamilyMember[]>([]);
@@ -462,6 +479,19 @@ const TIPS = [
   'Brush for two minutes, twice a day. A favorite song is about the right length.',
   'Sunscreen works best 15 minutes before heading out.',
   'A regular bedtime, even on weekends, helps kids (and corgis) feel their best.',
+  // For the 9 to 10-year-olds:
+  'Kids 9 to 10 need about 9 to 12 hours of sleep. Corgis need about 14, but they cheat with naps.',
+  'Wash your hands for 20 seconds. That is "Happy Birthday" sung twice, or one very dramatic howl.',
+  'Try to move for an hour every day: biking, tag, dancing in the kitchen. It all counts.',
+  'Thirsty? Grab water instead of soda. Your teeth will thank you (and so will the dentist).',
+  'Wear a helmet every time you ride your bike or scooter, even for a quick trip.',
+  'Screen break! Every 20 minutes, look at something 20 feet away for 20 seconds.',
+  'Feeling worried or sad? Telling a grown-up you trust is a brave thing to do.',
+  'Eat a rainbow: see how many different colored fruits and veggies you can try this week.',
+  'Floss once a day. Brushing misses the spots between your teeth where crumbs hide.',
+  'Sneeze or cough into your elbow, not your hands. Corgis approve of this move.',
+  'Breakfast is brain fuel. Even a banana and some yogurt helps you focus at school.',
+  'Pack your backpack light and wear both straps. Your back is still growing!',
 ];
 
 function tipFor(now: Date): string {

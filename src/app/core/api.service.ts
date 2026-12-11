@@ -3,6 +3,8 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
   AlertItem,
+  AppUser,
+  AuthConfig,
   DocumentMeta,
   FamilyMember,
   HealthRecord,
@@ -29,9 +31,41 @@ function params(obj: Record<string, string | undefined | null>): HttpParams {
 export class ApiService {
   private http = inject(HttpClient);
 
-  // --- identity ---
+  // --- identity & sign-in ---
   me(): Observable<Identity> {
     return this.http.get<Identity>(`${BASE}/me`);
+  }
+
+  authConfig(): Observable<AuthConfig> {
+    return this.http.get<AuthConfig>(`${BASE}/auth/config`);
+  }
+
+  /** Trades the Supabase access token from the Google redirect for a session cookie. */
+  createSession(accessToken: string): Observable<{ email: string; role: string }> {
+    return this.http.post<{ email: string; role: string }>(`${BASE}/auth/session`, {
+      access_token: accessToken,
+    });
+  }
+
+  logout(): Observable<{ ok: true }> {
+    return this.http.post<{ ok: true }>(`${BASE}/auth/logout`, {});
+  }
+
+  // --- users (admin only) ---
+  listUsers(): Observable<AppUser[]> {
+    return this.http.get<AppUser[]>(`${BASE}/users`);
+  }
+
+  inviteUser(body: { email: string; role: string; family_member_id: string | null }): Observable<AppUser> {
+    return this.http.post<AppUser>(`${BASE}/users`, body);
+  }
+
+  updateUser(id: string, body: Partial<Pick<AppUser, 'role' | 'family_member_id'>>): Observable<AppUser> {
+    return this.http.patch<AppUser>(`${BASE}/users/${id}`, body);
+  }
+
+  removeUser(id: string): Observable<{ ok: true }> {
+    return this.http.delete<{ ok: true }>(`${BASE}/users/${id}`);
   }
 
   // --- family members ---

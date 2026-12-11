@@ -130,7 +130,29 @@ export interface Vital {
   updated_at: string;
 }
 
+export type UserRole = 'admin' | 'member';
+
 export interface Identity {
   email: string;
+  role: UserRole;
+  family_member_id: string | null;
+  family_member_name: string | null;
   dev?: boolean;
+}
+
+/** Someone allowed to sign in (managed in Settings → Family access). */
+export interface AppUser {
+  id: string;
+  email: string;
+  role: UserRole;
+  family_member_id: string | null;
+  family_member_name: string | null;
+  invited_by: string | null;
+  last_login_at: string | null;
+  created_at: string;
+}
+
+export interface AuthConfig {
+  supabaseUrl: string;
+  configured: boolean;
 }

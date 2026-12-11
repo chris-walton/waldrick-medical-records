@@ -4,15 +4,14 @@
 	"account_id": "ce9999d7d59fce98a0bc0e7911cb6e1f",
 	"main": "./worker/index.ts",
 	"compatibility_date": "2026-07-05",
-	// Serve only on the custom domain, which Cloudflare Access protects. The workers.dev
-	// and preview URLs sit outside Access, so they stay off.
+	// Serve only on the custom domains. Each sign-in origin must be in Supabase's redirect
+	// allow list, so the workers.dev and preview URLs stay off.
 	"workers_dev": false,
 	"preview_urls": false,
 	// Custom domains. Each requires its zone (`waldrickservices.com`, `waldricks.family`)
 	// to be active in this Cloudflare account and no pre-existing CNAME on the subdomain —
 	// Cloudflare creates the DNS record and provisions the TLS cert automatically on deploy.
-	// Every hostname here must be a public hostname on the SAME Access application, because
-	// the Worker accepts only that application's POLICY_AUD. See SETUP.md.
+	// Each hostname's /auth/callback must be in Supabase's redirect allow list. See SETUP.md.
 	"routes": [
 		{
 			"pattern": "medical.waldrickservices.com",
@@ -50,12 +49,12 @@
 			"bucket_name": "waldrick-medical-docs"
 		}
 	],
-	// Cloudflare Access identity settings. After you create the self-hosted Access
-	// application, set TEAM_DOMAIN to https://<your-team>.cloudflareaccess.com and
-	// POLICY_AUD to the application's AUD tag. See SETUP.md.
+	// Supabase (Google sign-in). Both values are public by design: the project URL and the
+	// publishable (anon) key from Supabase → Project Settings → API Keys. OWNER_EMAIL, the
+	// first admin, is a secret: `pnpm exec wrangler secret put OWNER_EMAIL`. See SETUP.md.
 	"vars": {
-		"TEAM_DOMAIN": "https://cwsoftware2.cloudflareaccess.com",
-		"POLICY_AUD": "baffdfb799fdd4e0bffbc22bc8bb57785e4f6a8043b2af06c60254626bad62ba"
+		"SUPABASE_URL": "https://ennvthcuacwqwgijrlno.supabase.co",
+		"SUPABASE_PUBLISHABLE_KEY": "sb_publishable_ua7jLj184g9PYYP6EhP6mA_LE1AWTND"
 	},
 	"observability": {
 		"enabled": true

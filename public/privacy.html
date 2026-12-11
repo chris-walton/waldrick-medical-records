@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Privacy · CorgiCare</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <style>
+    body {
+      margin: 0;
+      font: 16px/1.6 system-ui, -apple-system, 'Segoe UI', sans-serif;
+      background: #f8fbfa;
+      color: #162336;
+    }
+    main {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 40px 20px 64px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+    header img { width: 64px; height: 64px; }
+    h1 { margin: 0; font-size: 1.8rem; }
+    h2 { margin: 28px 0 6px; font-size: 1.1rem; color: #0f5c5b; }
+    p, li { color: #445567; }
+    a { color: #0f5c5b; }
+    .muted { color: #64748b; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <img src="/brand/corgicare-badge.webp" alt="" width="64" height="64">
+      <div>
+        <h1>CorgiCare privacy policy</h1>
+        <div class="muted">Last updated December 11, 2026</div>
+      </div>
+    </header>
+
+    <p>
+      CorgiCare is a private family app for keeping our own household's health records. It is
+      not a public service: only people invited by a family admin can sign in.
+    </p>
+
+    <h2>What we collect from Google</h2>
+    <p>
+      When you choose <strong>Sign in with Google</strong>, we receive your name, email address and
+      profile picture from Google (the <code>openid</code>, <code>email</code> and
+      <code>profile</code> scopes). We use your email address only to check that you were invited
+      and to show who is signed in. We don't use your name or picture, and we never access your
+      Gmail, contacts, Drive or anything else in your Google account.
+    </p>
+
+    <h2>Health information</h2>
+    <p>
+      The records, schedules, vitals and documents in CorgiCare are entered by family members and
+      are visible only to invited family members. They are stored with Cloudflare (D1 database and
+      R2 file storage). Sign-in is handled by Supabase.
+    </p>
+
+    <h2>Sharing</h2>
+    <p>
+      We don't sell, rent or share your information, use it for advertising, or use it to train
+      AI models. It is used only to run this app for the family.
+    </p>
+
+    <h2>Cookies</h2>
+    <p>
+      We set one cookie, <code>cc_session</code>, to keep you signed in for up to 1 year. It isn't
+      used for tracking.
+    </p>
+
+    <h2>Removing your access or data</h2>
+    <p>
+      A family admin can remove your access at any time, which signs you out immediately. To have
+      your sign-in or records deleted, ask the family admin who invited you. You can also revoke
+      CorgiCare's access to your Google account at
+      <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.
+    </p>
+
+    <p class="muted"><a href="/terms">Terms of use</a> · <a href="/">Back to CorgiCare</a></p>
+  </main>
+</body>
+</html>

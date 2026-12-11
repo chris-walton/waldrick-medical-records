@@ -11,7 +11,7 @@ Runs as a **single Cloudflare Worker** that serves an **Angular** single-page ap
 
 - **D1** — SQLite database (family members, records, schedule, documents metadata, alerts)
 - **R2** — document/file storage (scans, PDFs, images)
-- **Cloudflare Access** — authentication (Zero Trust; the household signs in via your IdP)
+- **Supabase Auth** — Google sign-in, limited to Gmail addresses invited in Settings
 
 ## Features
 
@@ -22,11 +22,12 @@ Runs as a **single Cloudflare Worker** that serves an **Angular** single-page ap
 - **Documents** — upload to R2, download, attach to a member.
 - **Extensible record types** — add new categories from Settings (label, icon, custom fields)
   with no code changes. Immunizations are just the first built-in type.
+- **Family access** — admins invite each family member by Gmail and choose who else is an admin.
 
 ## Tech stack
 
 Angular 22 (standalone components, signals, Angular Material) · Cloudflare Workers · Hono ·
-D1 · R2 · Cloudflare Access · `jose` (JWT validation).
+D1 · R2 · Supabase Auth (Google sign-in).
 
 ## Quick start
 
@@ -36,8 +37,8 @@ pnpm install
 pnpm dev           # ng serve (:4200) + wrangler dev (:8787), with a local auth bypass
 ```
 
-Full provisioning and deployment steps — creating D1/R2, applying migrations, and wiring up
-Cloudflare Access — are in **[SETUP.md](./SETUP.md)**.
+Full provisioning and deployment steps — creating D1/R2, applying migrations, and setting up
+Google sign-in through Supabase — are in **[SETUP.md](./SETUP.md)**.
 
 ## Project layout
 
@@ -45,7 +46,7 @@ Cloudflare Access — are in **[SETUP.md](./SETUP.md)**.
 src/app/            Angular app (core/, shared/, features/*)
 worker/             Worker API: index.ts, auth.ts, db.ts, routes/*
 migrations/         D1 schema + seed
-wrangler.jsonc      Worker config: ASSETS, D1 (DB), R2 (DOCS), Access vars
+wrangler.jsonc      Worker config: ASSETS, D1 (DB), R2 (DOCS), Supabase vars
 proxy.conf.json     Dev proxy: ng serve → wrangler /api
 pnpm-workspace.yaml pnpm build-script approvals (esbuild, workerd, …)
 ```
