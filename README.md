@@ -26,6 +26,8 @@ Runs as a **single Cloudflare Worker** that serves an **Angular** single-page ap
 - **AI** — an MCP server at `/mcp` lets ChatGPT, Claude or Gemini read and add records. Admins
   choose who may use it; each person picks what their AI can see and what it shares with the
   rest of the family's AI (for example an emergency card).
+- **Installable app (PWA)** — install from the browser (account menu → *Install app* in
+  Chrome/Edge, or *Share → Add to Home Screen* on iPhone) and it opens in its own window.
 
 ## Tech stack
 

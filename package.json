@@ -36,6 +36,7 @@
     "@angular/material": "^22.3.0",
     "@angular/platform-browser": "^22.3.0",
     "@angular/router": "^22.3.0",
+    "@angular/service-worker": "^22.3.3",
     "@cloudflare/workers-oauth-provider": "^1.4.2",
     "@modelcontextprotocol/server": "^2.5.0",
     "hono": "^4.13.23",

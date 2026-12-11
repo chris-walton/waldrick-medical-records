@@ -1,12 +1,24 @@
 {
+  "id": "/",
   "name": "CorgiCare — Family Medicine",
   "short_name": "CorgiCare",
+  "description": "Family medical records: immunizations, schedules, vitals and documents.",
   "start_url": "/",
-  "icons": [
-    { "src": "/android-chrome-192x192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/android-chrome-512x512.png", "sizes": "512x512", "type": "image/png" }
-  ],
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
   "theme_color": "#0F5C5B",
   "background_color": "#F8FBFA",
-  "display": "standalone"
+  "categories": ["health", "medical"],
+  "icons": [
+    { "src": "/android-chrome-192x192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/android-chrome-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/maskable-icon-192x192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/maskable-icon-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Alerts", "url": "/alerts", "icons": [{ "src": "/android-chrome-192x192.png", "sizes": "192x192" }] },
+    { "name": "Schedule", "url": "/schedule", "icons": [{ "src": "/android-chrome-192x192.png", "sizes": "192x192" }] },
+    { "name": "Documents", "url": "/documents", "icons": [{ "src": "/android-chrome-192x192.png", "sizes": "192x192" }] }
+  ]
 }
