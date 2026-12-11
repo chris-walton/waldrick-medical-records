@@ -6,6 +6,7 @@ export interface ConfirmData {
   title: string;
   message: string;
   confirmLabel?: string;
+  cancelLabel?: string;
   danger?: boolean;
 }
 
@@ -19,7 +20,7 @@ export interface ConfirmData {
       <p>{{ data.message }}</p>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
-      <button mat-button mat-dialog-close>Cancel</button>
+      <button mat-button mat-dialog-close>{{ data.cancelLabel ?? 'Cancel' }}</button>
       <button
         mat-flat-button
         [color]="data.danger ? 'warn' : 'primary'"

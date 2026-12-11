@@ -10,6 +10,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { AuthService } from '../core/auth.service';
+import { PwaService } from '../core/pwa.service';
 
 interface NavItem {
   path: string;
@@ -37,6 +38,7 @@ interface NavItem {
 })
 export class Shell {
   protected readonly auth = inject(AuthService);
+  protected readonly pwa = inject(PwaService);
 
   private readonly allNav: NavItem[] = [
     { path: '/dashboard', label: 'Dashboard', icon: 'dashboard' },
