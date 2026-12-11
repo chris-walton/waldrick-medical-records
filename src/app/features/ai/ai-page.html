@@ -1,0 +1,271 @@
+<div class="page">
+  @if (loading()) {
+    <mat-progress-bar mode="indeterminate" />
+  } @else if (settings(); as s) {
+    @switch (view()) {
+      <!-- Not set up yet: the whole page explains how it works. -->
+      @case ('intro') {
+        <section class="hero">
+          <div class="hero-copy">
+            <span class="eyebrow"><mat-icon aria-hidden="true">auto_awesome</mat-icon> CorgiCare AI</span>
+            <h1>Ask your AI about the family's health.</h1>
+            <p class="lede">
+              Connect ChatGPT, Claude or Gemini to CorgiCare. Ask when a booster is due, what someone's
+              allergic to, or log a blood pressure reading by just saying it.
+            </p>
+            @if (s.enabled) {
+              <button mat-flat-button class="cta" (click)="startSetup()">
+                Get started <mat-icon iconPositionEnd>arrow_forward</mat-icon>
+              </button>
+            } @else {
+              <div class="locked" role="status">
+                <mat-icon aria-hidden="true">lock</mat-icon>
+                <div>
+                  <b>A family admin needs to turn on AI for you.</b>
+                  <div>Ask them to switch it on in Settings → Family access, then come back here.</div>
+                </div>
+              </div>
+            }
+            @if (s.managed.length) {
+              <button mat-button class="secondary" (click)="go('sharing-only')">
+                <mat-icon>diversity_1</mat-icon> Choose what family members' AI can see about you
+              </button>
+            }
+          </div>
+
+          <div class="chat" aria-label="Example conversation">
+            <img class="pup" src="/brand/corgicare-badge.webp" alt="" />
+            @for (m of examples; track $index) {
+              <div class="bubble" [class.ai]="m.who === 'ai'">{{ m.text }}</div>
+            }
+          </div>
+        </section>
+
+        <ol class="how">
+          <li>
+            <span class="num">1</span>
+            <mat-icon aria-hidden="true">tune</mat-icon>
+            <h2>Pick what it sees</h2>
+            <p>Choose each area, like vitals or documents, and whether the AI can only read it or also add and edit.</p>
+          </li>
+          <li>
+            <span class="num">2</span>
+            <mat-icon aria-hidden="true">link</mat-icon>
+            <h2>Connect your app</h2>
+            <p>Add CorgiCare to ChatGPT, Claude or Gemini with a short guide. You sign in with Google to approve it.</p>
+          </li>
+          <li>
+            <span class="num">3</span>
+            <mat-icon aria-hidden="true">forum</mat-icon>
+            <h2>Just ask</h2>
+            <p>Your AI looks things up and logs entries for you. Every request shows in your activity.</p>
+          </li>
+        </ol>
+
+        <section class="promises">
+          <div><mat-icon aria-hidden="true">verified_user</mat-icon><span><b>You stay in charge.</b> Change access or disconnect any time; it applies immediately.</span></div>
+          <div><mat-icon aria-hidden="true">delete_forever</mat-icon><span><b>Nothing gets deleted.</b> The AI can add and edit, never delete.</span></div>
+          <div><mat-icon aria-hidden="true">diversity_1</mat-icon><span><b>Family-aware.</b> Your AI only sees other people's records if they (or their guardian) share them, like an emergency card.</span></div>
+          <div><mat-icon aria-hidden="true">cloud</mat-icon><span><b>Know where it goes.</b> What your AI reads is sent to that AI company, under its privacy terms.</span></div>
+        </section>
+      }
+
+      <!-- Step 1: choose access. -->
+      @case ('setup') {
+        <div class="page-header">
+          <div>
+            <h1>What can your AI see?</h1>
+            <p class="page-subtitle">
+              This covers you{{ s.managed.length > 1 ? ' and the people you look after' : '' }}. What
+              other family members share with your AI is up to them.
+            </p>
+          </div>
+        </div>
+        <mat-card class="panel">
+          <mat-card-content>
+            <app-scope-editor [(scopes)]="draft" />
+          </mat-card-content>
+          <mat-card-actions align="end">
+            <button mat-button (click)="go(null)">Cancel</button>
+            <button mat-flat-button (click)="saveScopes('welcome')" [disabled]="!hasDraft() || saving()">
+              Save and connect <mat-icon iconPositionEnd>arrow_forward</mat-icon>
+            </button>
+          </mat-card-actions>
+        </mat-card>
+      }
+
+      <!-- Step 2: install instructions. -->
+      @case ('welcome') {
+        <div class="page-header">
+          <div>
+            <h1>You're set up. Now connect your app.</h1>
+            <p class="page-subtitle">Pick the app you use. It takes about a minute.</p>
+          </div>
+        </div>
+        <mat-card class="panel">
+          <mat-card-content>
+            <app-connect-guide [mcpUrl]="s.mcp_url" (tokenCreated)="tokenCreated($event)" />
+          </mat-card-content>
+          <mat-card-actions align="end">
+            <button mat-flat-button (click)="go(null)">Done</button>
+          </mat-card-actions>
+        </mat-card>
+      }
+
+      <!-- Not set up (or not allowed), but managing someone's sharing. -->
+      @case ('sharing-only') {
+        <div class="page-header">
+          <div>
+            <h1>Family sharing</h1>
+            <p class="page-subtitle">What other family members' AI can see about you and the people you look after.</p>
+          </div>
+          <button mat-button (click)="go(null)"><mat-icon>arrow_back</mat-icon> Back</button>
+        </div>
+        <mat-card class="panel">
+          <mat-card-content>
+            <app-sharing-panel [managed]="s.managed" [family]="s.family" (saved)="load()" />
+          </mat-card-content>
+        </mat-card>
+      }
+
+      @case ('home') {
+        <div class="page-header">
+          <div>
+            <h1>AI</h1>
+            <p class="page-subtitle">Connect ChatGPT, Claude or Gemini, and choose what they can see.</p>
+          </div>
+        </div>
+
+        @if (!s.enabled) {
+          <div class="locked banner" role="status">
+            <mat-icon aria-hidden="true">lock</mat-icon>
+            <div><b>AI is turned off for you.</b> A family admin switched it off, so your connected apps can't reach CorgiCare.</div>
+          </div>
+        }
+
+        <mat-tab-group mat-stretch-tabs="false" animationDuration="0ms" class="tabs">
+          <mat-tab label="Connect">
+            <div class="tab-body">
+              @if (s.enabled) {
+                <mat-card class="panel">
+                  <mat-card-content>
+                    <app-connect-guide [mcpUrl]="s.mcp_url" (tokenCreated)="tokenCreated($event)" />
+                  </mat-card-content>
+                </mat-card>
+              }
+
+              <mat-card class="panel">
+                <mat-card-header><mat-card-title>Connected apps</mat-card-title></mat-card-header>
+                <mat-card-content>
+                  <ul class="list">
+                    @for (c of s.connections; track c.id) {
+                      <li>
+                        <mat-icon aria-hidden="true">apps</mat-icon>
+                        <div class="grow"><b>{{ c.client }}</b><div class="muted small">Connected {{ c.created_at | date: 'mediumDate' }}</div></div>
+                        @if (confirming() === c.id) {
+                          <button mat-flat-button class="danger" (click)="disconnect(c.id, c.client)">Disconnect</button>
+                          <button mat-button (click)="confirming.set(null)">Keep</button>
+                        } @else {
+                          <button mat-button (click)="confirming.set(c.id)">Disconnect</button>
+                        }
+                      </li>
+                    }
+                    @for (t of s.tokens; track t.id) {
+                      <li>
+                        <mat-icon aria-hidden="true">key</mat-icon>
+                        <div class="grow">
+                          <b>{{ t.label }}</b> <span class="muted">…{{ t.hint }}</span>
+                          <div class="muted small">{{ t.last_used_at ? 'Last used ' + (t.last_used_at | date: 'medium') : 'Not used yet' }}</div>
+                        </div>
+                        @if (confirming() === t.id) {
+                          <button mat-flat-button class="danger" (click)="revokeToken(t.id)">Revoke</button>
+                          <button mat-button (click)="confirming.set(null)">Keep</button>
+                        } @else {
+                          <button mat-button (click)="confirming.set(t.id)">Revoke</button>
+                        }
+                      </li>
+                    }
+                    @if (!s.connections.length && !s.tokens.length) {
+                      <li class="muted">Nothing connected yet.</li>
+                    }
+                  </ul>
+                </mat-card-content>
+              </mat-card>
+            </div>
+          </mat-tab>
+
+          <mat-tab label="What it can see">
+            <div class="tab-body">
+              <mat-card class="panel">
+                <mat-card-content>
+                  <app-scope-editor [(scopes)]="draft" [disabled]="!s.enabled" />
+                </mat-card-content>
+                <mat-card-actions align="end">
+                  <button mat-flat-button (click)="saveScopes(null)" [disabled]="saving() || !s.enabled">Save</button>
+                </mat-card-actions>
+              </mat-card>
+            </div>
+          </mat-tab>
+
+          <mat-tab label="Family sharing">
+            <div class="tab-body">
+              <p class="muted intro-text">
+                Choose what each family member's AI can see about you and the people you look after.
+                Sharing the emergency card means anyone's AI can pull up allergies and medications fast.
+              </p>
+              <mat-card class="panel">
+                <mat-card-content>
+                  <app-sharing-panel [managed]="s.managed" [family]="s.family" (saved)="load()" />
+                </mat-card-content>
+              </mat-card>
+            </div>
+          </mat-tab>
+
+          <mat-tab label="Activity">
+            <div class="tab-body">
+              <mat-card class="panel">
+                <mat-card-header><mat-card-title>Your AI</mat-card-title></mat-card-header>
+                <mat-card-content>
+                  <ul class="list">
+                    @for (a of s.activity; track a.id) {
+                      <li>
+                        <mat-icon aria-hidden="true" [class.write]="a.access === 'write'">{{ a.access === 'write' ? 'edit' : 'visibility' }}</mat-icon>
+                        <div class="grow">
+                          {{ toolLabel(a.tool) }}@if (a.member_name) { · {{ a.member_name }} }
+                          @if (!a.ok) { <span class="refused">refused</span> }
+                          <div class="muted small">{{ a.client }} · {{ a.created_at | date: 'medium' }}</div>
+                        </div>
+                      </li>
+                    } @empty {
+                      <li class="muted">No requests yet.</li>
+                    }
+                  </ul>
+                </mat-card-content>
+              </mat-card>
+              @if (s.managed.length) {
+                <mat-card class="panel">
+                  <mat-card-header><mat-card-title>Family members' AI looking at your records</mat-card-title></mat-card-header>
+                  <mat-card-content>
+                    <ul class="list">
+                      @for (a of s.activity_about_mine; track a.id) {
+                        <li>
+                          <mat-icon aria-hidden="true" [class.write]="a.access === 'write'">{{ a.access === 'write' ? 'edit' : 'visibility' }}</mat-icon>
+                          <div class="grow">
+                            <b>{{ a.by_name }}</b>: {{ toolLabel(a.tool) }} · {{ a.member_name }}
+                            <div class="muted small">{{ a.created_at | date: 'medium' }}</div>
+                          </div>
+                        </li>
+                      } @empty {
+                        <li class="muted">No one else's AI has looked at your records.</li>
+                      }
+                    </ul>
+                  </mat-card-content>
+                </mat-card>
+              }
+            </div>
+          </mat-tab>
+        </mat-tab-group>
+      }
+    }
+  }
+</div>

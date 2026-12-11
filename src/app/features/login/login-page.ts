@@ -8,6 +8,13 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 
+const NEXT_KEY = 'cc_next';
+
+/** Only same-site paths, so ?next= can't send people to another site. */
+function safeNext(value: string | null): string | null {
+  return value && value.startsWith('/') && !value.startsWith('//') && !value.startsWith('/\\') ? value : null;
+}
+
 type State = 'idle' | 'redirecting' | 'verifying' | 'not_invited' | 'error' | 'unconfigured';
 
 const QUIPS = [
@@ -300,9 +307,11 @@ export class LoginPage implements OnInit {
       await this.finishSignIn();
       return;
     }
+    const next = safeNext(this.route.snapshot.queryParamMap.get('next'));
+    if (next) sessionStorage.setItem(NEXT_KEY, next);
     // Already signed in? Skip the login page.
     if (this.auth.identity() || (await this.auth.load())) {
-      await this.router.navigateByUrl('/dashboard');
+      await this.continue();
       return;
     }
     await this.loadConfig();
@@ -353,7 +362,7 @@ export class LoginPage implements OnInit {
     try {
       await firstValueFrom(this.api.createSession(accessToken));
       await this.auth.load();
-      await this.router.navigateByUrl('/dashboard');
+      await this.continue();
     } catch (e) {
       await this.loadConfig();
       const err = e as HttpErrorResponse;
@@ -365,6 +374,18 @@ export class LoginPage implements OnInit {
         this.fail(typeof err.error?.error === 'string' ? err.error.error : 'Sign-in failed. Try again.');
       }
     }
+  }
+
+  /** Go where sign-in was started from (e.g. an AI app's consent page), else the dashboard. */
+  private async continue(): Promise<void> {
+    const next = safeNext(sessionStorage.getItem(NEXT_KEY));
+    sessionStorage.removeItem(NEXT_KEY);
+    // /oauth/* is served by the Worker, not the Angular router.
+    if (next?.startsWith('/oauth/')) {
+      location.assign(next);
+      return;
+    }
+    await this.router.navigateByUrl(next ?? '/dashboard');
   }
 
   private fail(msg: string): void {

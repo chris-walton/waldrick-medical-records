@@ -46,6 +46,7 @@ export class Shell {
     { path: '/schedule', label: 'Schedule', icon: 'event' },
     { path: '/documents', label: 'Documents', icon: 'folder' },
     { path: '/alerts', label: 'Alerts', icon: 'notifications' },
+    { path: '/ai', label: 'AI', icon: 'auto_awesome' },
     { path: '/settings', label: 'Settings', icon: 'settings', adminOnly: true },
   ];
 

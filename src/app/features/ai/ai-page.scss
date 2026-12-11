@@ -1,0 +1,278 @@
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 40px;
+  align-items: center;
+  padding: 24px 0 8px;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px 4px 8px;
+  border-radius: 999px;
+  background: var(--status-warning-bg);
+  color: var(--status-warning-text);
+  font-weight: 600;
+  font-size: 0.85rem;
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+}
+
+.hero h1 {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 4vw, 2.9rem);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  margin: 14px 0 12px;
+  max-width: 14ch;
+}
+
+.lede {
+  font-size: 1.1rem;
+  line-height: 1.55;
+  color: var(--text-secondary);
+  max-width: 52ch;
+  margin: 0 0 24px;
+}
+
+.cta {
+  height: 52px;
+  padding: 0 28px;
+  font-size: 1.05rem;
+  border-radius: 999px;
+}
+
+.secondary {
+  display: flex;
+  margin-top: 12px;
+}
+
+.locked {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  background: var(--status-warning-bg);
+  color: var(--status-warning-text);
+  border-radius: 16px;
+  padding: 14px 16px;
+  max-width: 520px;
+  line-height: 1.45;
+
+  &.banner {
+    max-width: none;
+    margin-bottom: 16px;
+  }
+}
+
+/* Example chat, with the corgi peeking over the top. */
+.chat {
+  position: relative;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 28px;
+  padding: 56px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 18px 40px rgba(15, 92, 91, 0.1);
+  transform: rotate(1.2deg);
+}
+
+.pup {
+  position: absolute;
+  top: -40px;
+  right: 24px;
+  width: 84px;
+  height: 84px;
+  transform: rotate(-8deg);
+}
+
+.bubble {
+  align-self: flex-end;
+  max-width: 82%;
+  padding: 10px 14px;
+  border-radius: 18px 18px 4px 18px;
+  background: var(--brand-primary);
+  color: #fff;
+  line-height: 1.4;
+  font-size: 0.95rem;
+
+  &.ai {
+    align-self: flex-start;
+    border-radius: 18px 18px 18px 4px;
+    background: var(--bg-mint-tint);
+    color: var(--text-primary);
+  }
+}
+
+.how {
+  list-style: none;
+  padding: 0;
+  margin: 40px 0 24px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+
+  li {
+    position: relative;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: 20px;
+    padding: 20px;
+  }
+
+  .num {
+    position: absolute;
+    top: 16px;
+    right: 18px;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 1.6rem;
+    color: var(--brand-apricot);
+  }
+
+  mat-icon {
+    color: var(--brand-primary);
+  }
+
+  h2 {
+    font-size: 1.1rem;
+    margin: 8px 0 4px;
+  }
+
+  p {
+    margin: 0;
+    color: var(--text-secondary);
+    line-height: 1.5;
+  }
+}
+
+.promises {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 24px;
+  margin-bottom: 32px;
+
+  div {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    line-height: 1.45;
+    color: var(--text-secondary);
+  }
+
+  mat-icon {
+    flex: none;
+    color: var(--status-success-text);
+  }
+
+  b {
+    color: var(--text-primary);
+  }
+}
+
+.panel {
+  border-radius: 20px;
+  margin-bottom: 16px;
+}
+
+.tabs {
+  margin-top: 4px;
+}
+
+.tab-body {
+  padding: 16px 0;
+}
+
+.intro-text {
+  max-width: 70ch;
+  margin: 0 0 12px;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border-subtle);
+
+    &:last-child {
+      border-bottom: none;
+    }
+  }
+
+  mat-icon {
+    flex: none;
+    color: var(--brand-primary);
+
+    &.write {
+      color: var(--brand-apricot);
+    }
+  }
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.small {
+  font-size: 0.82rem;
+}
+
+.refused {
+  margin-left: 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--status-alert-bg);
+  color: var(--status-alert-text);
+}
+
+.danger {
+  --mat-button-filled-container-color: var(--status-alert-text);
+}
+
+@media (max-width: 860px) {
+  .hero {
+    grid-template-columns: 1fr;
+    gap: 56px;
+  }
+
+  .how,
+  .promises {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bubble {
+    animation: pop 0.4s ease-out both;
+  }
+
+  @for $i from 1 through 4 {
+    .bubble:nth-of-type(#{$i}) {
+      animation-delay: #{0.15 + $i * 0.35}s;
+    }
+  }
+
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: translateY(6px) scale(0.98);
+    }
+  }
+}

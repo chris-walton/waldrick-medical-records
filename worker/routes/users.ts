@@ -4,14 +4,14 @@ import { nowIso, pick, setClause, uuid } from '../db';
 
 // Admin-only (requireAdmin runs in index.ts). Manages who may sign in.
 const CREATE_FIELDS = ['email', 'role', 'family_member_id'] as const;
-const UPDATE_FIELDS = ['role', 'family_member_id'] as const;
+const UPDATE_FIELDS = ['role', 'family_member_id', 'ai_enabled'] as const;
 const ROLES = new Set(['admin', 'member']);
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const app = new Hono<Ctx>();
 
 const SELECT = `SELECT u.id, u.email, u.role, u.family_member_id, u.invited_by, u.last_login_at,
-                       u.created_at, fm.name AS family_member_name
+                       u.created_at, u.ai_enabled, u.ai_setup_at, fm.name AS family_member_name
                   FROM users u LEFT JOIN family_members fm ON fm.id = u.family_member_id`;
 
 async function memberExists(db: D1Database, id: unknown): Promise<boolean> {
@@ -55,6 +55,41 @@ app.post('/', async (c) => {
   return c.json(await c.env.DB.prepare(`${SELECT} WHERE u.id = ?`).bind(id).first(), 201);
 });
 
+/** Guardians manage a family member's AI sharing (e.g. parents for a child). */
+app.get('/guardians', async (c) => {
+  const { results } = await c.env.DB.prepare('SELECT family_member_id, user_id FROM member_guardians').all();
+  return c.json(results);
+});
+
+/** Replaces a family member's guardians. Body: { user_ids: string[] }. */
+app.put('/guardians/:memberId', async (c) => {
+  const memberId = c.req.param('memberId');
+  if (!(await memberExists(c.env.DB, memberId))) return c.json({ error: 'Unknown family member.' }, 404);
+  const body = (await c.req.json().catch(() => ({}))) as { user_ids?: unknown };
+  if (!Array.isArray(body.user_ids) || !body.user_ids.every((x) => typeof x === 'string')) {
+    return c.json({ error: 'user_ids must be a list of user ids' }, 400);
+  }
+  const ids = [...new Set(body.user_ids as string[])];
+  if (ids.length) {
+    const found = await c.env.DB.prepare(
+      `SELECT COUNT(*) AS n FROM users WHERE id IN (${ids.map(() => '?').join(',')})`,
+    )
+      .bind(...ids)
+      .first<{ n: number }>();
+    if ((found?.n ?? 0) !== ids.length) return c.json({ error: 'Unknown user.' }, 400);
+  }
+  const ts = nowIso();
+  await c.env.DB.batch([
+    c.env.DB.prepare('DELETE FROM member_guardians WHERE family_member_id = ?').bind(memberId),
+    ...ids.map((id) =>
+      c.env.DB.prepare(
+        'INSERT INTO member_guardians (family_member_id, user_id, created_at) VALUES (?, ?, ?)',
+      ).bind(memberId, id, ts),
+    ),
+  ]);
+  return c.json({ ok: true, user_ids: ids });
+});
+
 app.patch('/:id', async (c) => {
   const id = c.req.param('id');
   const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
@@ -72,6 +107,10 @@ app.patch('/:id', async (c) => {
       if (id === c.get('userId')) return c.json({ error: "You can't remove your own admin role." }, 400);
       if ((await adminCount(c.env.DB)) <= 1) return c.json({ error: 'Keep at least one admin.' }, 400);
     }
+  }
+  if (data.ai_enabled !== undefined) {
+    if (typeof data.ai_enabled !== 'boolean') return c.json({ error: 'ai_enabled must be true or false' }, 400);
+    data.ai_enabled = (data.ai_enabled ? 1 : 0) as never;
   }
   if (data.family_member_id !== undefined) {
     data.family_member_id = data.family_member_id || null;

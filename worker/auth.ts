@@ -60,6 +60,28 @@ async function devUser(c: Context<Ctx>): Promise<UserRow> {
 }
 
 /**
+ * The signed-in user from the cc_session cookie (or the DEV_MODE user), null when
+ * signed out, or 'refuse' when DEV_MODE is set on a non-loopback request.
+ */
+export async function sessionUser(c: Context<Ctx>): Promise<UserRow | null | 'refuse'> {
+  const dev = devBypass(c);
+  if (dev === 'refuse') {
+    console.error('DEV_MODE is set but the request is not from loopback; refusing it.');
+    return 'refuse';
+  }
+  if (dev) return devUser(c);
+  const token = getCookie(c, SESSION_COOKIE);
+  if (!token) return null;
+  return c.env.DB.prepare(
+    `SELECT u.id, u.email, u.role, u.family_member_id
+       FROM sessions s JOIN users u ON u.id = s.user_id
+      WHERE s.id = ? AND s.expires_at > ?`,
+  )
+    .bind(await hashToken(token), nowIso())
+    .first<UserRow>();
+}
+
+/**
  * Authenticates every protected /api request from the cc_session cookie that
  * POST /api/auth/session issues after a Supabase Google sign-in. Puts the user's
  * email, id and role on the context. In local dev (DEV_MODE=true, from .dev.vars
@@ -67,28 +89,8 @@ async function devUser(c: Context<Ctx>): Promise<UserRow> {
  * DEV_USER_EMAIL is used as an admin.
  */
 export const sessionAuth = createMiddleware<Ctx>(async (c, next) => {
-  const dev = devBypass(c);
-  if (dev === 'refuse') {
-    console.error('DEV_MODE is set but the request is not from loopback; refusing it.');
-    return c.json({ error: 'Server misconfigured.' }, 500);
-  }
-
-  let user: UserRow | null = null;
-  if (dev) {
-    user = await devUser(c);
-  } else {
-    const token = getCookie(c, SESSION_COOKIE);
-    if (token) {
-      user = await c.env.DB.prepare(
-        `SELECT u.id, u.email, u.role, u.family_member_id
-           FROM sessions s JOIN users u ON u.id = s.user_id
-          WHERE s.id = ? AND s.expires_at > ?`,
-      )
-        .bind(await hashToken(token), nowIso())
-        .first<UserRow>();
-    }
-  }
-
+  const user = await sessionUser(c);
+  if (user === 'refuse') return c.json({ error: 'Server misconfigured.' }, 500);
   if (!user) return c.json({ error: 'Not signed in.' }, 401);
 
   c.set('userEmail', user.email);
