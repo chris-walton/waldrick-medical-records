@@ -20,6 +20,12 @@
         Signed in with Google as<br /><strong>{{ me.email }}</strong>
         @if (me.role === 'admin') { <br />Family admin }
       </div>
+      @if (pwa.canInstall()) {
+        <button mat-menu-item (click)="pwa.install()">
+          <mat-icon>install_desktop</mat-icon>
+          <span>Install app</span>
+        </button>
+      }
       <button mat-menu-item (click)="auth.signOut()">
         <mat-icon>logout</mat-icon>
         <span>Sign out</span>
