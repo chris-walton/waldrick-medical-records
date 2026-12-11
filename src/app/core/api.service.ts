@@ -2,7 +2,11 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
+  AiScopeMap,
+  AiSettings,
+  AiToken,
   AlertItem,
+  Guardianship,
   AppUser,
   AuthConfig,
   DocumentMeta,
@@ -60,8 +64,19 @@ export class ApiService {
     return this.http.post<AppUser>(`${BASE}/users`, body);
   }
 
-  updateUser(id: string, body: Partial<Pick<AppUser, 'role' | 'family_member_id'>>): Observable<AppUser> {
+  updateUser(
+    id: string,
+    body: Partial<Pick<AppUser, 'role' | 'family_member_id'>> & { ai_enabled?: boolean },
+  ): Observable<AppUser> {
     return this.http.patch<AppUser>(`${BASE}/users/${id}`, body);
+  }
+
+  listGuardians(): Observable<Guardianship[]> {
+    return this.http.get<Guardianship[]>(`${BASE}/users/guardians`);
+  }
+
+  setGuardians(memberId: string, userIds: string[]): Observable<{ ok: true }> {
+    return this.http.put<{ ok: true }>(`${BASE}/users/guardians/${memberId}`, { user_ids: userIds });
   }
 
   removeUser(id: string): Observable<{ ok: true }> {
@@ -180,5 +195,25 @@ export class ApiService {
   }
   deleteAlert(id: string): Observable<{ ok: true }> {
     return this.http.delete<{ ok: true }>(`${BASE}/alerts/${id}`);
+  }
+
+  // --- AI (MCP server) ---
+  aiSettings(): Observable<AiSettings> {
+    return this.http.get<AiSettings>(`${BASE}/ai`);
+  }
+  saveAiScopes(scopes: AiScopeMap): Observable<{ ok: true; scopes: AiScopeMap }> {
+    return this.http.put<{ ok: true; scopes: AiScopeMap }>(`${BASE}/ai/scopes`, { scopes });
+  }
+  createAiToken(label: string): Observable<AiToken> {
+    return this.http.post<AiToken>(`${BASE}/ai/tokens`, { label });
+  }
+  revokeAiToken(id: string): Observable<{ ok: true }> {
+    return this.http.delete<{ ok: true }>(`${BASE}/ai/tokens/${id}`);
+  }
+  disconnectAiApp(id: string): Observable<{ ok: true }> {
+    return this.http.delete<{ ok: true }>(`${BASE}/ai/connections/${id}`);
+  }
+  saveAiShares(memberId: string, grantees: Record<string, AiScopeMap>): Observable<{ ok: true }> {
+    return this.http.put<{ ok: true }>(`${BASE}/ai/shares/${memberId}`, { grantees });
   }
 }

@@ -4,6 +4,9 @@
 	"account_id": "ce9999d7d59fce98a0bc0e7911cb6e1f",
 	"main": "./worker/index.ts",
 	"compatibility_date": "2026-07-05",
+	// Lets the OAuth provider fetch AI apps' Client ID Metadata Documents only from the
+	// public internet (no requests into this account's own zones).
+	"compatibility_flags": ["global_fetch_strictly_public"],
 	// Serve only on the custom domains. Each sign-in origin must be in Supabase's redirect
 	// allow list, so the workers.dev and preview URLs stay off.
 	"workers_dev": false,
@@ -28,8 +31,16 @@
 		"directory": "./dist/waldrick-medical-records/browser",
 		"binding": "ASSETS",
 		"not_found_handling": "single-page-application",
+		// /mcp, /oauth/* and the OAuth discovery documents are the AI (MCP) server; see SETUP.md.
 		"run_worker_first": [
-			"/api/*"
+			"/api/*",
+			"/mcp",
+			"/mcp/*",
+			"/oauth/*",
+			"/.well-known/oauth-authorization-server",
+			"/.well-known/oauth-authorization-server/*",
+			"/.well-known/oauth-protected-resource",
+			"/.well-known/oauth-protected-resource/*"
 		]
 	},
 	// D1 database. Create with `wrangler d1 create waldrick-medical` and paste the id below.
@@ -52,7 +63,18 @@
 	// Supabase (Google sign-in). Both values are public by design: the project URL and the
 	// publishable (anon) key from Supabase → Project Settings → API Keys. OWNER_EMAIL, the
 	// first admin, is a secret: `pnpm exec wrangler secret put OWNER_EMAIL`. See SETUP.md.
+	// OAuth grants, clients and tokens for AI apps connecting to /mcp
+	// (@cloudflare/workers-oauth-provider). No id: `wrangler deploy` creates the namespace on
+	// the first deploy and binds it by name from then on. See SETUP.md step 3b.
+	"kv_namespaces": [
+		{
+			"binding": "OAUTH_KV"
+		}
+	],
 	"vars": {
+		// Canonical origin of the AI (MCP) server. AI apps connect to PUBLIC_ORIGIN/mcp and
+		// OAuth tokens are only valid for that URL, so it must be one of the routes above.
+		"PUBLIC_ORIGIN": "https://corgicare.waldricks.family",
 		"SUPABASE_URL": "https://ennvthcuacwqwgijrlno.supabase.co",
 		"SUPABASE_PUBLISHABLE_KEY": "sb_publishable_ua7jLj184g9PYYP6EhP6mA_LE1AWTND"
 	},

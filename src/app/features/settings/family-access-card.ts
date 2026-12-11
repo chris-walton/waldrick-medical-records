@@ -10,10 +10,11 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
-import { AppUser, FamilyMember, UserRole } from '../../core/models';
+import { AppUser, FamilyMember, Guardianship, UserRole } from '../../core/models';
 
 /** Admin-only: who can sign in, which family member they are, and their role. */
 @Component({
@@ -29,6 +30,7 @@ import { AppUser, FamilyMember, UserRole } from '../../core/models';
     MatIconModule,
     MatTooltipModule,
     MatProgressBarModule,
+    MatSlideToggleModule,
   ],
   changeDetection: ChangeDetectionStrategy.Eager,
   template: `
@@ -40,7 +42,9 @@ import { AppUser, FamilyMember, UserRole } from '../../core/models';
         </mat-card-title>
         <mat-card-subtitle>
           Invite each family member by their Gmail address. They sign in with Google; anyone not
-          listed here is turned away at the door.
+          listed here is turned away at the door. Turn on AI for people who may connect ChatGPT,
+          Claude or Gemini. Guardians choose what other people's AI can see about someone, such
+          as parents for a child.
         </mat-card-subtitle>
       </mat-card-header>
 
@@ -67,6 +71,17 @@ import { AppUser, FamilyMember, UserRole } from '../../core/models';
                   }
                 </div>
 
+                <mat-form-field appearance="outline" class="guardians" subscriptSizing="dynamic">
+                  <mat-label>Guardians</mat-label>
+                  <mat-select multiple [value]="guardiansOf(m.id)" (selectionChange)="setGuardians(m, $event.value)">
+                    @for (g of users(); track g.id) {
+                      @if (g.family_member_id !== m.id) {
+                        <mat-option [value]="g.id">{{ g.family_member_name || g.email }}</mat-option>
+                      }
+                    }
+                  </mat-select>
+                </mat-form-field>
+
                 @if (userFor(m.id); as u) {
                   <mat-form-field appearance="outline" class="role" subscriptSizing="dynamic">
                     <mat-label>Role</mat-label>
@@ -75,6 +90,7 @@ import { AppUser, FamilyMember, UserRole } from '../../core/models';
                       <mat-option value="admin">Admin</mat-option>
                     </mat-select>
                   </mat-form-field>
+                  <mat-slide-toggle [checked]="!!u.ai_enabled" (change)="setAi(u, $event.checked)" [attr.aria-label]="'AI access for ' + u.email">AI</mat-slide-toggle>
                   @if (!isSelf(u)) {
                     @if (confirming() === u.id) {
                       <button mat-flat-button class="danger" (click)="remove(u)">Remove access</button>
@@ -119,6 +135,7 @@ import { AppUser, FamilyMember, UserRole } from '../../core/models';
                     <div class="name">{{ u.email }} @if (isSelf(u)) { <span class="muted">(you)</span> }</div>
                     <div class="muted meta">{{ u.role === 'admin' ? 'Admin' : 'Member' }}</div>
                   </div>
+                  <mat-slide-toggle [checked]="!!u.ai_enabled" (change)="setAi(u, $event.checked)" [attr.aria-label]="'AI access for ' + u.email">AI</mat-slide-toggle>
                   <mat-form-field appearance="outline" class="link" subscriptSizing="dynamic">
                     <mat-label>This is…</mat-label>
                     <mat-select (selectionChange)="link(u, $event.value)">
@@ -223,6 +240,9 @@ import { AppUser, FamilyMember, UserRole } from '../../core/models';
       .link {
         width: 200px;
       }
+      .guardians {
+        width: 180px;
+      }
       .invite-inline {
         display: flex;
         align-items: center;
@@ -255,6 +275,7 @@ export class FamilyAccessCard {
 
   protected members = signal<FamilyMember[]>([]);
   protected users = signal<AppUser[]>([]);
+  protected guardians = signal<Guardianship[]>([]);
   protected loading = signal(true);
   protected busy = signal(false);
   protected confirming = signal<string | null>(null);
@@ -270,10 +291,15 @@ export class FamilyAccessCard {
   }
 
   private load(): void {
-    forkJoin({ members: this.api.listFamily(), users: this.api.listUsers() }).subscribe({
-      next: ({ members, users }) => {
+    forkJoin({
+      members: this.api.listFamily(),
+      users: this.api.listUsers(),
+      guardians: this.api.listGuardians(),
+    }).subscribe({
+      next: ({ members, users, guardians }) => {
         this.members.set(members);
         this.users.set(users);
+        this.guardians.set(guardians);
         this.loading.set(false);
       },
       error: () => this.loading.set(false),
@@ -306,6 +332,37 @@ export class FamilyAccessCard {
   protected setRole(u: AppUser, role: UserRole): void {
     this.api.updateUser(u.id, { role }).subscribe({
       next: (updated) => this.replace(updated),
+      error: () => this.load(),
+    });
+  }
+
+  protected setAi(u: AppUser, on: boolean): void {
+    this.api.updateUser(u.id, { ai_enabled: on }).subscribe({
+      next: (updated) => {
+        this.replace(updated);
+        this.snackbar.open(
+          on ? `${u.email} can now set up AI.` : `AI is off for ${u.email}. Their connected apps stop working now.`,
+          'OK',
+          { duration: 5000 },
+        );
+      },
+      error: () => this.load(),
+    });
+  }
+
+  protected guardiansOf(memberId: string): string[] {
+    return this.guardians()
+      .filter((g) => g.family_member_id === memberId)
+      .map((g) => g.user_id);
+  }
+
+  protected setGuardians(m: FamilyMember, userIds: string[]): void {
+    this.api.setGuardians(m.id, userIds).subscribe({
+      next: () =>
+        this.guardians.update((list) => [
+          ...list.filter((g) => g.family_member_id !== m.id),
+          ...userIds.map((user_id) => ({ family_member_id: m.id, user_id })),
+        ]),
       error: () => this.load(),
     });
   }

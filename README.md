@@ -23,6 +23,9 @@ Runs as a **single Cloudflare Worker** that serves an **Angular** single-page ap
 - **Extensible record types** — add new categories from Settings (label, icon, custom fields)
   with no code changes. Immunizations are just the first built-in type.
 - **Family access** — admins invite each family member by Gmail and choose who else is an admin.
+- **AI** — an MCP server at `/mcp` lets ChatGPT, Claude or Gemini read and add records. Admins
+  choose who may use it; each person picks what their AI can see and what it shares with the
+  rest of the family's AI (for example an emergency card).
 
 ## Tech stack
 
@@ -44,7 +47,7 @@ Google sign-in through Supabase — are in **[SETUP.md](./SETUP.md)**.
 
 ```
 src/app/            Angular app (core/, shared/, features/*)
-worker/             Worker API: index.ts, auth.ts, db.ts, routes/*
+worker/             Worker API: index.ts, auth.ts, db.ts, routes/*, ai/ (MCP server + OAuth)
 migrations/         D1 schema + seed
 wrangler.jsonc      Worker config: ASSETS, D1 (DB), R2 (DOCS), Supabase vars
 proxy.conf.json     Dev proxy: ng serve → wrangler /api

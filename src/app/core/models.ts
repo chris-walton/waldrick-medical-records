@@ -150,9 +150,82 @@ export interface AppUser {
   invited_by: string | null;
   last_login_at: string | null;
   created_at: string;
+  /** 1 when an admin has allowed this person to connect AI apps. */
+  ai_enabled: number;
+  ai_setup_at: string | null;
 }
 
 export interface AuthConfig {
   supabaseUrl: string;
   configured: boolean;
+}
+
+// --- AI (MCP server) ---
+
+/** Data areas an AI connection can reach. Emergency and documents are read-only. */
+export type AiBucket = 'emergency' | 'profile' | 'records' | 'vitals' | 'schedule' | 'documents';
+export type AiAccess = 'read' | 'write';
+export type AiScopeMap = Partial<Record<AiBucket, AiAccess>>;
+
+export interface AiToken {
+  id: string;
+  label: string;
+  hint: string;
+  created_at: string;
+  last_used_at: string | null;
+  /** Only present in the response that created it. */
+  token?: string;
+}
+
+export interface AiConnection {
+  id: string;
+  client: string;
+  created_at: string;
+}
+
+/** A family member the signed-in user manages (themselves, or as a guardian). */
+export interface AiManagedMember {
+  id: string;
+  name: string;
+  color: string | null;
+  is_you: boolean;
+  /** grantee user id → what their AI may do with this member's data. */
+  shares: Record<string, AiScopeMap>;
+}
+
+export interface AiFamilyUser {
+  user_id: string;
+  name: string;
+  email: string;
+  color: string | null;
+  ai_enabled: boolean;
+}
+
+export interface AiActivity {
+  id: string;
+  client?: string | null;
+  tool: string;
+  access: AiAccess;
+  ok?: number;
+  created_at: string;
+  member_name: string | null;
+  by_name?: string;
+}
+
+export interface AiSettings {
+  enabled: boolean;
+  setup_at: string | null;
+  mcp_url: string;
+  scopes: AiScopeMap;
+  tokens: AiToken[];
+  connections: AiConnection[];
+  managed: AiManagedMember[];
+  family: AiFamilyUser[];
+  activity: AiActivity[];
+  activity_about_mine: AiActivity[];
+}
+
+export interface Guardianship {
+  family_member_id: string;
+  user_id: string;
 }

@@ -49,6 +49,22 @@ pnpm exec wrangler r2 bucket create waldrick-medical-docs
 
 (The bucket name already matches `wrangler.jsonc`. Change both together if you rename it.)
 
+### 3b. Create the KV namespace for AI connections
+
+The AI (MCP) server at `/mcp` stores OAuth clients, grants and tokens for ChatGPT and claude.ai
+in Workers KV:
+
+Nothing to do by hand: the `OAUTH_KV` binding in `wrangler.jsonc` has no `id`, so the first
+`pnpm run deploy` creates the namespace and wrangler binds it from then on. To pin it
+explicitly (or if your wrangler is too old to provision it), create it and add its `id`:
+
+```bash
+pnpm exec wrangler kv namespace create waldrick-medical-oauth
+```
+
+`PUBLIC_ORIGIN` in `vars` must be one of the custom
+domains: AI apps connect to `PUBLIC_ORIGIN/mcp`, and its tokens are valid only for that URL.
+
 ## 4. Apply the database migrations
 
 Local (for development) and remote (for production):
@@ -62,7 +78,9 @@ Migrations live in `migrations/` and are applied in order. `0002_seed_record_typ
 seeds the seven built-in record types (immunization, medication, allergy, condition,
 lab result, visit, vitals). `0005_add_vitals.sql` adds the `vitals` table (blood pressure,
 heart rate and weight readings) and `family_members.height_cm`; run the migrate commands again after
-pulling it.
+pulling it. `0007_ai_access.sql` adds AI access: `users.ai_enabled` / `ai_setup_at`, guardians
+(`member_guardians`), per-user AI settings (`ai_scopes`), family sharing (`ai_shares`), personal
+tokens (`ai_tokens`) and the AI activity log (`ai_activity`).
 
 ## 5. First deploy
 
@@ -174,6 +192,28 @@ and invited people who aren't in the Access policy are blocked before they reach
   family records but can't open Family access. You can't demote or remove yourself, and there's
   always at least one admin.
 - **Remove access** deletes the user and their sessions, so they're signed out immediately.
+- Turn on **AI** for anyone who may connect ChatGPT, Claude or Gemini. Turning it off stops
+  their connected apps on the next request.
+- Pick **Guardians** for a family member (for example both parents for a child). Guardians
+  decide what other people's AI may see about that member. A member's own linked login always
+  decides for themselves.
+
+## 9. AI (MCP server)
+
+Each user sets this up on the **AI** page: choose what their AI may read or write (emergency
+card, profile, health records, vitals, schedule & alerts, documents), then follow the
+ChatGPT / Claude / Gemini guide. ChatGPT and claude.ai connect with OAuth: the app opens
+`/oauth/authorize`, the user signs in with Google and approves. Claude Code and Gemini CLI can
+use a **personal token** (`cc_ai_…`, stored as a SHA-256) instead.
+
+What a user's AI can do is worked out on every call (`worker/ai/access.ts`):
+
+- For themselves and anyone they're a guardian of: their own AI settings.
+- For anyone else: the lower of their own settings and what that person's managers shared with
+  them on **AI → Family sharing**. Nothing is shared by default; **Emergency card for everyone**
+  is the one-click emergency preset.
+- The AI can add and edit, never delete. Every call is logged in `ai_activity` and shown on the
+  AI page, including other people's AI reading records you manage.
 
 ---
 
@@ -212,6 +252,11 @@ pnpm db:tables:local
 pnpm exec wrangler d1 execute waldrick-medical --local --command "SELECT * FROM record_types"
 ```
 
+To try the AI server locally, add `PUBLIC_ORIGIN=http://localhost:8787` to `.dev.vars` (KV
+runs locally without a real namespace id), set up AI on `http://localhost:8787/ai`, create a
+personal token, and point an MCP client (or `curl` with `Authorization: Bearer cc_ai_…`) at
+`http://localhost:8787/mcp`.
+
 ---
 
 ## Verifying end-to-end
@@ -229,6 +274,9 @@ pnpm exec wrangler d1 execute waldrick-medical --local --command "SELECT * FROM 
    in **Edit**, add two weights, and turn on **Show BMI & weight class** to see BMI, the
    shaded weight classes and the healthy-weight range. The BP reading's pulse also appears
    on the **Heart rate** card, where **Add heart rate** logs one on its own.
+7. **AI** page → **Get started** → choose access → **Create a token** → run the Claude Code or
+   Gemini CLI command (or add the connector in ChatGPT / claude.ai) and ask for your emergency
+   card. The request appears under **Activity**.
 
 ---
 
@@ -246,14 +294,15 @@ that type immediately get a dynamic form and their own view — no code or schem
 
 | Concern        | Where |
 | -------------- | ----- |
-| SPA + API host | One Worker. `wrangler.jsonc` `assets.run_worker_first: ["/api/*"]` sends only API calls to the Worker; everything else is static assets, with `not_found_handling: "single-page-application"` for deep links. |
+| SPA + API host | One Worker. `wrangler.jsonc` `assets.run_worker_first` sends `/api/*` and the AI paths (`/mcp`, `/oauth/*`, `/.well-known/oauth-*`) to the Worker; everything else is static assets, with `not_found_handling: "single-page-application"` for deep links. |
 | API            | Hono app in `worker/index.ts`, routes in `worker/routes/*.ts`. |
 | Auth           | Google sign-in through Supabase (step 6). `worker/routes/auth.ts` (public: `/api/auth/config`, `/session`, `/logout`) checks the Supabase token with Supabase's `/auth/v1/user`, admits only `users` rows or `OWNER_EMAIL`, and sets the `cc_session` cookie; D1 stores only its SHA-256. `sessionAuth` in `worker/auth.ts` guards every other `/api` route; `requireAdmin` guards `/api/users`. Dev bypass guarded by `DEV_MODE` and a loopback-client check. `csrf()` runs first and rejects cross-site form, multipart and text/plain writes. The SPA's `authGuard` sends signed-out visitors to `/login`; the SPA shell itself is static and holds no data. |
 | Database       | D1 (`DB` binding). Schema in `migrations/0001_init.sql` plus later migrations. |
 | Vitals         | Blood pressure, heart rate and weight readings in the `vitals` table (metric units; `measured_at` is wall-clock `YYYY-MM-DDTHH:MM`). Categories are computed in the browser by `src/app/core/health-metrics.ts`: 2025 AHA/ACC blood pressure stages (or 2024 ESC categories via the US/Europe toggle), WHO/CDC adult BMI, CDC BMI-for-age percentiles for ages 2–19 (`cdc-bmi-lms.ts`, generated from CDC's `bmiagerev.csv`), NICE waist-to-height ratio, resting heart rate ranges (AHA for adults, PALS by age for children). |
 | Documents      | R2 (`DOCS` binding). Bytes in R2, metadata rows in D1. Uploads are capped at 25 MB. Only PDFs, raster images and plain text open inline; anything else (HTML, SVG and so on) downloads as `application/octet-stream`, so it can't run script on the app's origin. |
 | Security headers | `public/_headers` sets the CSP, `X-Frame-Options`, `nosniff` and `Referrer-Policy` on the SPA. The CSP allows no inline script, so the production build turns off critical-CSS inlining (`optimization.styles.inlineCritical: false` in `angular.json`). |
+| AI (MCP)       | `worker/ai/`. `@cloudflare/workers-oauth-provider` wraps the Hono app (OAuth discovery, client registration, `/oauth/token`; state in `OAUTH_KV`) and sends `/mcp` to an `@modelcontextprotocol/server` handler once the bearer token checks out. `/oauth/authorize` is the consent page in `worker/ai/oauth.ts`, using the `cc_session` cookie. Tools reuse the `worker/routes/*` handlers for validation, after a permission check in `worker/ai/access.ts`. |
 | Frontend       | Angular 22 (standalone + signals) with Angular Material. `src/app/`. |
 
-Visibility is **household-shared**: any invited user sees every family member's records.
-Only admins manage who can sign in.
+Visibility is **household-shared**: any invited user sees every family member's records in the
+app. Only admins manage who can sign in. AI access is narrower: see step 9.

@@ -51,6 +51,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/alerts/alerts-page').then((m) => m.AlertsPage),
       },
       {
+        path: 'ai',
+        title: 'AI · CorgiCare',
+        loadComponent: () => import('./features/ai/ai-page').then((m) => m.AiPage),
+      },
+      {
         path: 'settings',
         title: 'Settings · CorgiCare',
         canActivate: [adminGuard],
