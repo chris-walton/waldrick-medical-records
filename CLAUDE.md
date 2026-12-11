@@ -1,4 +1,6 @@
-# Waldrick Medical Records
+# CorgiCare (Waldrick Medical Records)
+
+Branded as **CorgiCare** (brand source: `docs/corgicare-brand-package/`). The repo, Worker, D1, R2 and domain keep their `waldrick-*` names.
 
 Family medical-records app: one Cloudflare Worker serving an Angular 22 SPA (standalone components, signals, Angular Material) and a Hono `/api/*` JSON API, backed by D1, R2 and Cloudflare Access. Read `README.md` for the layout and `SETUP.md` for provisioning, deploy and the end-to-end verification flow.
 

@@ -101,10 +101,10 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
         width: 240px;
       }
       .table-wrap {
-        background: #fff;
+        background: var(--bg-surface);
         border-radius: 12px;
         padding: 12px;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+        box-shadow: 0 1px 3px rgba(22, 35, 54, 0.08);
       }
       .data-table {
         width: 100%;
@@ -114,13 +114,13 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
       .data-table th {
         text-align: left;
         font-weight: 500;
-        color: #5f6368;
+        color: var(--text-muted);
         padding: 8px 12px;
-        border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+        border-bottom: 1px solid var(--border-subtle);
       }
       .data-table td {
         padding: 8px 12px;
-        border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+        border-bottom: 1px solid rgba(22, 35, 54, 0.07);
       }
       .data-table th.col-date,
       .data-table td.col-date {
@@ -130,7 +130,7 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        color: #00639b;
+        color: var(--brand-primary);
         text-decoration: none;
       }
       .doc-link mat-icon {

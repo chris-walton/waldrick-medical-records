@@ -1,0 +1,20 @@
+@theme {
+  --color-canvas: #F8FBFA;
+  --color-surface: #FFFFFF;
+  --color-mint-tint: #EDF6F3;
+  --color-border-subtle: #D8E4E0;
+
+  --color-ink: #162336;
+  --color-ink-muted: #445567;
+  --color-ink-subtle: #64748B;
+  --color-ink-dark: #132234;
+
+  --color-crest-teal: #0F5C5B;
+  --color-crest-teal-hover: #0B4645;
+  --color-crest-mint: #C7E8DF;
+  --color-corgi-apricot: #EE9B48;
+  --color-corgi-coral: #E05A42;
+
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+}

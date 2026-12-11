@@ -1,0 +1,32 @@
+:root {
+  /* Canvases & Surfaces (60%) */
+  --bg-canvas: #F8FBFA;
+  --bg-surface: #FFFFFF;
+  --bg-mint-tint: #EDF6F3;
+  --border-subtle: #D8E4E0;
+
+  /* Ink & Typography (30%) */
+  --text-primary: #162336;
+  --text-secondary: #445567;
+  --text-muted: #64748B;
+  --bg-dark-ink: #132234;
+
+  /* Brand Actions & Mascot Accents (10%) */
+  --brand-primary: #0F5C5B;
+  --brand-primary-hover: #0B4645;
+  --brand-mint-ring: #C7E8DF;
+  --brand-apricot: #EE9B48;
+  --brand-coral: #E05A42;
+
+  /* Clinical Status Pairs */
+  --status-success-text: #137352;
+  --status-success-bg: #E8F6F0;
+  --status-warning-text: #9A5612;
+  --status-warning-bg: #FEF3E6;
+  --status-alert-text: #B42318;
+  --status-alert-bg: #FEECEB;
+
+  /* Typography */
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+}

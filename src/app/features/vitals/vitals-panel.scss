@@ -12,10 +12,10 @@
 }
 
 .vital-card {
-  border: 1px solid rgba(0, 0, 0, 0.08);
+  border: 1px solid var(--border-subtle);
   border-radius: 12px;
   padding: 16px;
-  background: #fff;
+  background: var(--bg-surface);
 }
 
 .card-head {
@@ -38,7 +38,7 @@
 }
 
 .head-icon {
-  color: #00639b;
+  color: var(--brand-primary);
 }
 
 .pad {
@@ -56,7 +56,7 @@
 .insights {
   padding: 12px;
   border-radius: 10px;
-  background: #f6f7f9;
+  background: var(--bg-canvas);
 }
 
 .stat,
@@ -69,7 +69,7 @@
 
 .stat-label {
   font-size: 0.75rem;
-  color: #52514e;
+  color: var(--text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -78,12 +78,12 @@
   font-size: 1.6rem;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  color: #0b0b0b;
+  color: var(--text-primary);
 
   small {
     font-size: 0.8rem;
     font-weight: 400;
-    color: #52514e;
+    color: var(--text-secondary);
   }
 }
 
@@ -93,11 +93,11 @@
 
 .stat-sub {
   font-size: 0.8rem;
-  color: #52514e;
+  color: var(--text-secondary);
 
   &.big {
     font-size: 1rem;
-    color: #0b0b0b;
+    color: var(--text-primary);
     font-variant-numeric: tabular-nums;
   }
 }
@@ -138,7 +138,7 @@
   transform: translateX(-50%);
   border-left: 6px solid transparent;
   border-right: 6px solid transparent;
-  border-bottom: 8px solid #0b0b0b;
+  border-bottom: 8px solid var(--text-primary);
 }
 
 .data-table {
@@ -150,15 +150,15 @@
   th {
     text-align: left;
     font-weight: 500;
-    color: #5f6368;
+    color: var(--text-muted);
     padding: 8px 12px;
-    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+    border-bottom: 1px solid var(--border-subtle);
     white-space: nowrap;
   }
 
   td {
     padding: 6px 12px;
-    border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+    border-bottom: 1px solid rgba(22, 35, 54, 0.07);
     vertical-align: middle;
   }
 
@@ -176,7 +176,7 @@
   }
 
   tbody tr:hover {
-    background: #f6f9fc;
+    background: var(--bg-mint-tint);
   }
 }
 
@@ -191,7 +191,7 @@
   margin: 12px 0 0;
   font-size: 0.8rem;
   line-height: 1.45;
-  color: #52514e;
+  color: var(--text-secondary);
   max-width: 820px;
 }
 

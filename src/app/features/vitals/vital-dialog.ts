@@ -174,7 +174,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
         padding: 10px 12px;
         margin: 8px 0 12px;
         border-radius: 8px;
-        background: #f6f7f9;
+        background: var(--bg-canvas);
       }
       .dot {
         width: 12px;

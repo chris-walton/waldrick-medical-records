@@ -51,7 +51,7 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
         <mat-progress-bar mode="indeterminate" />
       } @else if (members().length === 0) {
         <div class="empty-state">
-          <mat-icon>groups</mat-icon>
+          <img class="empty-badge" src="brand/corgicare-badge.webp" alt="" width="96" height="96" />
           <p>No family members yet. Add the first one to get started.</p>
         </div>
       } @else {
@@ -59,7 +59,7 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
           @for (m of members(); track m.id) {
             <mat-card class="member-card" (click)="open(m)">
               <mat-card-header>
-                <div mat-card-avatar class="avatar" [style.background]="m.color || '#00639b'">
+                <div mat-card-avatar class="avatar" [style.background]="m.color || '#0f5c5b'">
                   {{ initial(m.name) }}
                 </div>
                 <mat-card-title>{{ m.name }}</mat-card-title>
@@ -108,13 +108,13 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
         transition: box-shadow 0.15s ease;
       }
       .member-card:hover {
-        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+        box-shadow: 0 4px 14px rgba(22, 35, 54, 0.12);
       }
       .avatar {
         display: flex;
         align-items: center;
         justify-content: center;
-        background: #00639b;
+        background: var(--brand-primary);
         color: #fff;
         font-weight: 500;
       }

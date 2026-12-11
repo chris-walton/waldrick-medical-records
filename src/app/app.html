@@ -1,9 +1,14 @@
-<mat-toolbar color="primary" class="app-toolbar">
+<mat-toolbar class="app-toolbar">
   <button mat-icon-button (click)="toggle()" aria-label="Toggle navigation">
     <mat-icon>menu</mat-icon>
   </button>
-  <mat-icon class="brand-icon">health_and_safety</mat-icon>
-  <span class="brand">Waldrick Medical Records</span>
+  <a routerLink="/" class="brand" aria-label="CorgiCare home">
+    <img src="brand/corgicare-badge.webp" alt="" class="brand-badge" width="44" height="44" />
+    <span class="brand-text">
+      <span class="brand-name">CorgiCare</span>
+      <span class="brand-tagline">Family Medicine</span>
+    </span>
+  </a>
   <span class="spacer"></span>
   @if (identity().email) {
     <button mat-button [matMenuTriggerFor]="userMenu">
@@ -17,7 +22,12 @@
 </mat-toolbar>
 
 <mat-sidenav-container class="app-container">
-  <mat-sidenav [opened]="opened()" mode="side" class="app-sidenav">
+  <mat-sidenav
+    [opened]="opened()"
+    (closedStart)="opened.set(false)"
+    [mode]="isHandset() ? 'over' : 'side'"
+    class="app-sidenav"
+  >
     <mat-nav-list>
       @for (item of nav; track item.path) {
         <a
@@ -26,6 +36,7 @@
           routerLinkActive
           #rla="routerLinkActive"
           [activated]="rla.isActive"
+          (click)="navigated()"
         >
           <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
           <span matListItemTitle>{{ item.label }}</span>

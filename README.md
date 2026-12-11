@@ -1,4 +1,6 @@
-# Waldrick Medical Records
+# CorgiCare (Waldrick Medical Records)
+
+Branded as **CorgiCare** (brand source: `docs/corgicare-brand-package/`). The repo, Worker, D1, R2 and domain keep their `waldrick-*` names.
 
 A private, family medical-records tool. Track immunizations, an immunization/appointment
 schedule, documents and alerts — broken down by family member, and extensible to any kind of

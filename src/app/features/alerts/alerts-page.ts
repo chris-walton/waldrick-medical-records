@@ -88,15 +88,15 @@ import { AlertDialog } from './alert-dialog';
         display: flex;
         align-items: center;
         gap: 12px;
-        background: #fff;
+        background: var(--bg-surface);
         border-radius: 10px;
         padding: 12px 16px;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-        border-left: 4px solid #ccc;
+        box-shadow: 0 1px 3px rgba(22, 35, 54, 0.08);
+        border-left: 4px solid var(--border-subtle);
       }
-      .severity-border-urgent { border-left-color: #b3261e; }
-      .severity-border-warning { border-left-color: #a15c00; }
-      .severity-border-info { border-left-color: #00639b; }
+      .severity-border-urgent { border-left-color: var(--status-alert-text); }
+      .severity-border-warning { border-left-color: var(--status-warning-text); }
+      .severity-border-info { border-left-color: var(--brand-primary); }
       .lead-icon {
         flex: 0 0 auto;
       }
@@ -113,8 +113,8 @@ import { AlertDialog } from './alert-dialog';
       }
       .tag {
         font-size: 0.75rem;
-        background: #eef1f4;
-        color: #5f6368;
+        background: var(--bg-mint-tint);
+        color: var(--text-muted);
         padding: 2px 8px;
         border-radius: 12px;
       }

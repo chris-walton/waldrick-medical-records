@@ -47,7 +47,7 @@ export interface BulkImmunizationDialogData {
           <mat-selection-list [(ngModel)]="selectedIds" name="members">
             @for (m of data.members; track m.id) {
               <mat-list-option [value]="m.id" togglePosition="before">
-                <span class="member-dot" [style.background]="m.color || '#00639b'"></span>
+                <span class="member-dot" [style.background]="m.color || '#0f5c5b'"></span>
                 {{ m.name }}
               </mat-list-option>
             }
@@ -143,10 +143,10 @@ export interface BulkImmunizationDialogData {
       }
       .section-label {
         font-size: 0.85rem;
-        color: #5f6368;
+        color: var(--text-muted);
       }
       mat-selection-list {
-        border: 1px solid rgba(0, 0, 0, 0.12);
+        border: 1px solid var(--border-subtle);
         border-radius: 8px;
         padding: 4px 0;
       }
