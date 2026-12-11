@@ -8,12 +8,18 @@
 	// and preview URLs sit outside Access, so they stay off.
 	"workers_dev": false,
 	"preview_urls": false,
-	// Custom domain. Requires `waldrickservices.com` to be an active zone in this
-	// Cloudflare account and no pre-existing CNAME on the subdomain — Cloudflare creates
-	// the DNS record and provisions the TLS cert automatically on deploy. See SETUP.md.
+	// Custom domains. Each requires its zone (`waldrickservices.com`, `waldricks.family`)
+	// to be active in this Cloudflare account and no pre-existing CNAME on the subdomain —
+	// Cloudflare creates the DNS record and provisions the TLS cert automatically on deploy.
+	// Every hostname here must be a public hostname on the SAME Access application, because
+	// the Worker accepts only that application's POLICY_AUD. See SETUP.md.
 	"routes": [
 		{
 			"pattern": "medical.waldrickservices.com",
+			"custom_domain": true
+		},
+		{
+			"pattern": "corgicare.waldricks.family",
 			"custom_domain": true
 		}
 	],

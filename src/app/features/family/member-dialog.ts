@@ -157,7 +157,7 @@ export interface MemberDialogData {
         transform: scale(1.12);
       }
       .swatch.selected {
-        outline-color: #1a1a1a;
+        outline-color: var(--text-primary);
       }
       .height-row {
         display: grid;
@@ -179,16 +179,16 @@ export class MemberDialog {
 
   /** Avatar swatch palette. First entry is the app-wide default. */
   protected readonly colors = [
-    '#00639b',
-    '#146c2e',
-    '#8e24aa',
-    '#c62828',
-    '#00838f',
-    '#d81b60',
-    '#5e35b1',
-    '#ef6c00',
-    '#546e7a',
-    '#a15c00',
+    '#0f5c5b', // Crest Teal
+    '#162336', // Ink Navy
+    '#b8432f', // Deep Coral
+    '#9a5612', // Toasted Apricot
+    '#137352', // Clinic Green
+    '#7a3e78', // Plum
+    '#2f5d8a', // Harbor Blue
+    '#a8325e', // Rose
+    '#1b7a74', // Seafoam Deep
+    '#445567', // Slate
   ];
   protected readonly defaultColor = this.colors[0];
 

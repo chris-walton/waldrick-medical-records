@@ -1,6 +1,6 @@
 # Setup & Deployment Runbook
 
-Waldrick Medical Records is a single Cloudflare Worker that serves an Angular SPA **and**
+CorgiCare (repo and Cloudflare resources named `waldrick-*`) is a single Cloudflare Worker that serves an Angular SPA **and**
 a `/api/*` JSON API, backed by **D1** (database), **R2** (documents) and **Cloudflare
 Access** (authentication).
 
@@ -15,10 +15,11 @@ This runbook takes you from a fresh clone to a deployed, Access-protected app.
   prompting. If you ever see an "ignored build scripts" notice, run `pnpm approve-builds`.)
 - A **Cloudflare account** (Free tier works for D1/R2 at small scale — confirm current limits)
   with **Zero Trust** enabled for Cloudflare Access.
-- The zone **`waldrickservices.com`** must be active in this same Cloudflare account (the app
-  is served at **`medical.waldrickservices.com`** via a Workers Custom Domain — see step 5).
-  There must be **no pre-existing CNAME** on `medical.waldrickservices.com`; Cloudflare creates
-  the DNS record and TLS certificate automatically on deploy.
+- The zones **`waldrickservices.com`** and **`waldricks.family`** must be active in this same
+  Cloudflare account (the app is served at **`medical.waldrickservices.com`** and
+  **`corgicare.waldricks.family`** via Workers Custom Domains — see step 5).
+  There must be **no pre-existing CNAME** on either hostname; Cloudflare creates
+  the DNS records and TLS certificates automatically on deploy.
 - Wrangler is installed as a dev dependency — run it with `pnpm exec wrangler …`.
 - Authenticate wrangler once: `pnpm exec wrangler login`.
 
@@ -65,16 +66,17 @@ pulling it.
 ## 5. First deploy
 
 Deploy once so the Worker and its Custom Domain exist (Access is attached to the domain in the
-next step). Because `wrangler.jsonc` declares the `medical.waldrickservices.com` Custom Domain,
-this deploy also creates the DNS record and provisions the TLS certificate automatically:
+next step). Because `wrangler.jsonc` declares the `medical.waldrickservices.com` and
+`corgicare.waldricks.family` Custom Domains, this deploy also creates the DNS records and
+provisions the TLS certificates automatically:
 
 ```bash
 pnpm run deploy    # builds the Angular app, then `wrangler deploy`
 # (use `pnpm run deploy`, not `pnpm deploy` — the latter is a built-in pnpm command)
 ```
 
-The app will be reachable at **`https://medical.waldrickservices.com`** once the certificate
-finishes provisioning (usually a minute or two; it can take longer on first issuance).
+The app will be reachable at **`https://medical.waldrickservices.com`** and
+**`https://corgicare.waldricks.family`** once the certificates finish provisioning (usually a minute or two; it can take longer on first issuance).
 `wrangler.jsonc` sets `workers_dev: false` and `preview_urls: false`, so there is no
 `workers.dev` or preview URL: those would sit outside Cloudflare Access.
 
@@ -83,7 +85,10 @@ finishes provisioning (usually a minute or two; it can take longer on first issu
 1. In the **Zero Trust dashboard** → **Access → Applications → Add an application →
    Self-hosted**.
 2. Set the application domain to **`medical.waldrickservices.com`** (the Custom Domain from
-   step 5).
+   step 5), then **Add public hostname** for **`corgicare.waldricks.family`** on the same
+   application. Both hostnames must live on one application: the Worker verifies a single
+   `POLICY_AUD`, so a hostname on a separate Access application gets 401s from `/api/*`, and a
+   hostname with no Access application serves the SPA shell to anyone.
 3. Add a **policy** allowing your household (e.g. an *Emails* rule listing each person's
    email, or an *Email domain* rule).
 4. Still in the application (**Access controls → Applications → Edit**), open the

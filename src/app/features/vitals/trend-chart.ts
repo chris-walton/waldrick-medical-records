@@ -146,7 +146,7 @@ function fmtDate(t: number, long: boolean): string {
         display: flex;
         gap: 16px;
         font-size: 0.8rem;
-        color: #52514e;
+        color: var(--text-secondary);
         margin-bottom: 4px;
       }
       .legend-item {
@@ -162,42 +162,42 @@ function fmtDate(t: number, long: boolean): string {
         flex: 0 0 auto;
       }
       .grid {
-        stroke: #e1e0d9;
+        stroke: var(--border-subtle);
         stroke-width: 1;
       }
       .baseline {
-        stroke: #c3c2b7;
+        stroke: #b8c7c2;
         stroke-width: 1;
       }
       .axis {
-        fill: #898781;
+        fill: var(--text-muted);
         font-size: 11px;
       }
       .band-label {
-        fill: #52514e;
+        fill: var(--text-secondary);
         font-size: 10px;
       }
       .ref {
-        stroke: #898781;
+        stroke: var(--text-muted);
         stroke-dasharray: 4 4;
         stroke-width: 1;
       }
       .ref-label {
-        fill: #52514e;
+        fill: var(--text-secondary);
         font-size: 10px;
       }
       .crosshair {
-        stroke: #898781;
+        stroke: var(--text-muted);
         stroke-width: 1;
       }
       .tooltip {
         position: absolute;
         top: 24px;
         transform: translateX(12px);
-        background: #fff;
-        border: 1px solid #e1e0d9;
+        background: var(--bg-surface);
+        border: 1px solid var(--border-subtle);
         border-radius: 8px;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+        box-shadow: 0 4px 12px rgba(22, 35, 54, 0.12);
         padding: 8px 10px;
         font-size: 0.8rem;
         pointer-events: none;
@@ -208,7 +208,7 @@ function fmtDate(t: number, long: boolean): string {
         transform: translateX(calc(-100% - 12px));
       }
       .tip-date {
-        color: #52514e;
+        color: var(--text-secondary);
         margin-bottom: 4px;
       }
       .tip-row {
@@ -217,17 +217,17 @@ function fmtDate(t: number, long: boolean): string {
         gap: 6px;
       }
       .tip-label {
-        color: #52514e;
+        color: var(--text-secondary);
         flex: 1;
       }
       .tip-value {
         font-weight: 500;
-        color: #0b0b0b;
+        color: var(--text-primary);
         font-variant-numeric: tabular-nums;
       }
       .tip-note {
         margin-top: 4px;
-        color: #0b0b0b;
+        color: var(--text-primary);
       }
     `,
   ],

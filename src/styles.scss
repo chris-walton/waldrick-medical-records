@@ -1,4 +1,80 @@
-/* Global styles for Waldrick Medical Records */
+/* Global styles for CorgiCare */
+
+@use '@angular/material' as mat;
+@use './theme-colors' as brand;
+
+/* Brand tokens from docs/corgicare-brand-package/brand-kit/brand-tokens.css */
+:root {
+  /* Canvases & surfaces (60%) */
+  --bg-canvas: #f8fbfa;
+  --bg-surface: #ffffff;
+  --bg-mint-tint: #edf6f3;
+  --border-subtle: #d8e4e0;
+
+  /* Ink & typography (30%) */
+  --text-primary: #162336;
+  --text-secondary: #445567;
+  --text-muted: #64748b;
+  --bg-dark-ink: #132234;
+
+  /* Brand actions & mascot accents (10%) */
+  --brand-primary: #0f5c5b;
+  --brand-primary-hover: #0b4645;
+  --brand-mint-ring: #c7e8df;
+  --brand-apricot: #ee9b48;
+  --brand-coral: #e05a42;
+
+  /* Clinical status pairs */
+  --status-success-text: #137352;
+  --status-success-bg: #e8f6f0;
+  --status-warning-text: #9a5612;
+  --status-warning-bg: #fef3e6;
+  --status-alert-text: #b42318;
+  --status-alert-bg: #feeceb;
+
+  /* Typography */
+  --font-display: 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif;
+  --font-body: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+}
+
+html {
+  color-scheme: light;
+
+  @include mat.theme((
+    color: (
+      primary: brand.$primary-palette,
+      tertiary: brand.$tertiary-palette,
+      theme-type: light,
+    ),
+    typography: (
+      plain-family: var(--font-body),
+      brand-family: var(--font-display),
+    ),
+    density: 0,
+  ));
+
+  /* Pin the exact brand values where M3's tonal palette drifts. */
+  @include mat.theme-overrides((
+    primary: #0f5c5b,
+    on-primary: #ffffff,
+    primary-container: #c7e8df,
+    on-primary-container: #0b4645,
+    background: #f8fbfa,
+    on-background: #162336,
+    surface: #ffffff,
+    on-surface: #162336,
+    on-surface-variant: #445567,
+    outline-variant: #d8e4e0,
+    surface-container-lowest: #ffffff,
+    surface-container-low: #ffffff,
+    surface-container: #f8fbfa,
+    surface-container-high: #f2f8f6,
+    surface-container-highest: #edf6f3,
+    secondary-container: #edf6f3,
+    on-secondary-container: #0f5c5b,
+    error: #b42318,
+  ));
+}
 
 html,
 body {
@@ -7,9 +83,19 @@ body {
 
 body {
   margin: 0;
-  font-family: Roboto, 'Helvetica Neue', sans-serif;
-  background: #f6f7f9;
-  color: #1a1c1e;
+  font-family: var(--font-body);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+.mat-mdc-dialog-title,
+.mat-mdc-card-title {
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
 }
 
 * {
@@ -31,13 +117,14 @@ body {
 }
 
 .page-header h1 {
-  font-size: 1.6rem;
-  font-weight: 500;
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: var(--text-primary);
   margin: 0;
 }
 
 .page-subtitle {
-  color: #5f6368;
+  color: var(--text-muted);
   margin: 4px 0 0;
   font-size: 0.9rem;
 }
@@ -53,13 +140,13 @@ body {
 }
 
 .muted {
-  color: #5f6368;
+  color: var(--text-muted);
 }
 
 .empty-state {
   text-align: center;
   padding: 48px 16px;
-  color: #5f6368;
+  color: var(--text-muted);
 }
 
 .empty-state mat-icon {
@@ -81,15 +168,15 @@ body {
 }
 
 .severity-urgent {
-  color: #b3261e;
+  color: var(--status-alert-text);
 }
 
 .severity-warning {
-  color: #a15c00;
+  color: var(--status-warning-text);
 }
 
 .severity-info {
-  color: #00639b;
+  color: var(--brand-primary);
 }
 
 table.mat-mdc-table {
@@ -108,4 +195,14 @@ table.mat-mdc-table {
   .dialog-form {
     min-width: unset;
   }
+}
+
+.empty-state .empty-badge {
+  display: block;
+  margin: 0 auto 12px;
+}
+
+/* Brand focus ring */
+:focus-visible {
+  outline-color: var(--brand-primary);
 }

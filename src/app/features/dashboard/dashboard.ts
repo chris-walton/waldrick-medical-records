@@ -23,24 +23,81 @@ import { AlertItem, FamilyMember, ScheduleItem } from '../../core/models';
   ],
   template: `
     <div class="page">
-      <div class="page-header">
-        <div>
-          <h1>Dashboard</h1>
-          <p class="page-subtitle">Alerts and what's coming up across the family.</p>
+      <section class="hero" aria-labelledby="welcome-title">
+        <div class="hero-copy">
+          <p class="hero-eyebrow">{{ greeting }} 👋</p>
+          <h1 id="welcome-title">Welcome to <span class="hero-brand">CorgiCare</span></h1>
+          @if (!loading()) {
+            <p class="hero-status">{{ statusLine() }}</p>
+            <div class="hero-stats">
+              <a class="stat" routerLink="/family">
+                <span class="stat-value">{{ members().length }}</span>
+                <span class="stat-label">{{ members().length === 1 ? 'family member' : 'family members' }}</span>
+              </a>
+              <a class="stat" routerLink="/alerts" [class.stat-attention]="alerts().length > 0">
+                <span class="stat-value">{{ alerts().length }}</span>
+                <span class="stat-label">{{ alerts().length === 1 ? 'alert' : 'alerts' }}</span>
+              </a>
+              <a class="stat" routerLink="/schedule" [class.stat-attention]="overdueCount() > 0">
+                <span class="stat-value">{{ upcoming().length }}</span>
+                <span class="stat-label">coming up</span>
+              </a>
+            </div>
+          }
         </div>
-      </div>
+        <img
+          class="hero-badge"
+          src="brand/corgicare-badge-lg.webp"
+          alt="CorgiCare corgi doctor waving hello"
+          width="240"
+          height="240"
+        />
+      </section>
 
       @if (loading()) {
         <mat-progress-bar mode="indeterminate" />
       } @else {
+        <aside class="tip" aria-label="Today's wellness tip">
+          <span class="tip-icon" aria-hidden="true"><mat-icon>pets</mat-icon></span>
+          <div>
+            <div class="tip-title">Today's tip from Dr. Corgi</div>
+            <p class="tip-text">{{ tip }}</p>
+          </div>
+        </aside>
+
         <div class="dash-grid">
+          <mat-card class="family-card">
+            <mat-card-header>
+              <mat-card-title>
+                <span class="title-icon" aria-hidden="true"><mat-icon>favorite</mat-icon></span> Your family
+              </mat-card-title>
+            </mat-card-header>
+            <mat-card-content>
+              @if (members().length === 0) {
+                <p class="muted">Add the first family member and CorgiCare will keep an eye on everyone.</p>
+                <a mat-flat-button routerLink="/family">Add family</a>
+              } @else {
+                <div class="member-chips">
+                  @for (m of members(); track m.id) {
+                    <a class="member-chip" [routerLink]="['/family', m.id]">
+                      <span class="chip-avatar" [style.background]="m.color || '#0f5c5b'">{{ m.name.charAt(0).toUpperCase() }}</span>
+                      {{ firstName(m.name) }}
+                    </a>
+                  }
+                </div>
+              }
+            </mat-card-content>
+          </mat-card>
+
           <mat-card>
             <mat-card-header>
-              <mat-card-title><mat-icon>notifications_active</mat-icon> Alerts</mat-card-title>
+              <mat-card-title>
+                <span class="title-icon" aria-hidden="true"><mat-icon>notifications_active</mat-icon></span> Alerts
+              </mat-card-title>
             </mat-card-header>
             <mat-card-content>
               @if (alerts().length === 0) {
-                <p class="muted all-clear"><mat-icon>check_circle</mat-icon> All clear — no active alerts.</p>
+                <p class="all-clear"><mat-icon>check_circle</mat-icon> All clear. Nothing needs attention.</p>
               } @else {
                 @for (a of alerts(); track a.id) {
                   <div class="alert-row">
@@ -61,11 +118,13 @@ import { AlertItem, FamilyMember, ScheduleItem } from '../../core/models';
 
           <mat-card>
             <mat-card-header>
-              <mat-card-title><mat-icon>event_upcoming</mat-icon> Upcoming &amp; overdue</mat-card-title>
+              <mat-card-title>
+                <span class="title-icon" aria-hidden="true"><mat-icon>event_upcoming</mat-icon></span> Coming up
+              </mat-card-title>
             </mat-card-header>
             <mat-card-content>
               @if (upcoming().length === 0) {
-                <p class="muted">Nothing scheduled. Add items from a family member's Schedule tab.</p>
+                <p class="muted">Nothing on the calendar. Add shots or appointments from a family member's Schedule tab.</p>
               } @else {
                 @for (s of upcoming(); track s.id) {
                   <div class="alert-row">
@@ -83,27 +142,6 @@ import { AlertItem, FamilyMember, ScheduleItem } from '../../core/models';
               }
             </mat-card-content>
           </mat-card>
-
-          <mat-card class="family-card">
-            <mat-card-header>
-              <mat-card-title><mat-icon>groups</mat-icon> Family</mat-card-title>
-            </mat-card-header>
-            <mat-card-content>
-              @if (members().length === 0) {
-                <p class="muted">No family members yet.</p>
-                <a mat-flat-button color="primary" routerLink="/family">Add family</a>
-              } @else {
-                <div class="member-chips">
-                  @for (m of members(); track m.id) {
-                    <a class="member-chip" [routerLink]="['/family', m.id]">
-                      <span class="chip-avatar">{{ m.name.charAt(0).toUpperCase() }}</span>
-                      {{ m.name }}
-                    </a>
-                  }
-                </div>
-              }
-            </mat-card-content>
-          </mat-card>
         </div>
       }
     </div>
@@ -111,34 +149,200 @@ import { AlertItem, FamilyMember, ScheduleItem } from '../../core/models';
   changeDetection: ChangeDetectionStrategy.Eager,
   styles: [
     `
+      .hero {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 24px;
+        padding: 32px 40px;
+        margin-bottom: 20px;
+        border-radius: 24px;
+        overflow: hidden;
+        background:
+          radial-gradient(circle at 88% 20%, rgba(238, 155, 72, 0.28), transparent 45%),
+          radial-gradient(circle at 70% 110%, rgba(199, 232, 223, 0.9), transparent 55%),
+          linear-gradient(135deg, var(--bg-mint-tint) 0%, #ffffff 100%);
+        border: 1px solid var(--border-subtle);
+      }
+      .hero-copy {
+        position: relative;
+        z-index: 1;
+        max-width: 560px;
+      }
+      .hero-eyebrow {
+        margin: 0 0 6px;
+        font-weight: 600;
+        color: var(--status-warning-text);
+        font-size: 1rem;
+      }
+      .hero h1 {
+        margin: 0;
+        font-size: clamp(2rem, 4vw, 2.9rem);
+        line-height: 1.05;
+        font-weight: 700;
+        color: var(--text-primary);
+      }
+      .hero-brand {
+        color: var(--brand-primary);
+      }
+      .hero-status {
+        margin: 12px 0 20px;
+        font-size: 1.05rem;
+        color: var(--text-secondary);
+        line-height: 1.5;
+      }
+      .hero-stats {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      .stat {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+        padding: 10px 16px;
+        border-radius: 14px;
+        background: var(--bg-surface);
+        border: 1px solid var(--border-subtle);
+        text-decoration: none;
+        color: var(--text-secondary);
+        transition: transform 150ms ease, box-shadow 150ms ease;
+      }
+      .stat:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 16px rgba(22, 35, 54, 0.08);
+      }
+      .stat:focus-visible {
+        outline: 2px solid var(--brand-primary);
+        outline-offset: 2px;
+      }
+      .stat-value {
+        font-family: var(--font-display);
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: var(--brand-primary);
+      }
+      .stat-attention .stat-value {
+        color: var(--status-warning-text);
+      }
+      .stat-label {
+        font-size: 0.9rem;
+        font-weight: 500;
+      }
+      .hero-badge {
+        flex: none;
+        width: 240px;
+        height: 240px;
+        filter: drop-shadow(0 12px 24px rgba(15, 92, 91, 0.25));
+        animation: bob 4s ease-in-out infinite;
+      }
+      @keyframes bob {
+        0%, 100% { transform: translateY(0) rotate(-2deg); }
+        50% { transform: translateY(-8px) rotate(2deg); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .hero-badge { animation: none; }
+        .stat { transition: none; }
+      }
+      @media (max-width: 720px) {
+        .hero {
+          flex-direction: column-reverse;
+          text-align: center;
+          padding: 24px 20px;
+        }
+        .hero-badge {
+          width: 160px;
+          height: 160px;
+        }
+        .hero-stats {
+          justify-content: center;
+        }
+      }
+
+      .tip {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 14px 18px;
+        margin-bottom: 20px;
+        border-radius: 16px;
+        background: var(--status-warning-bg);
+        border: 1px solid #f6d9b8;
+      }
+      .tip-icon {
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background: var(--brand-apricot);
+        color: var(--text-primary);
+      }
+      .tip-title {
+        font-weight: 700;
+        font-size: 0.85rem;
+        color: var(--status-warning-text);
+      }
+      .tip-text {
+        margin: 2px 0 0;
+        color: var(--text-primary);
+      }
+
       .dash-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
         gap: 16px;
         align-items: start;
+      }
+      mat-card {
+        border-radius: 20px;
       }
       mat-card-title {
         display: flex;
         align-items: center;
-        gap: 8px;
-        font-size: 1.1rem;
+        gap: 10px;
+        font-size: 1.15rem;
+      }
+      .title-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        background: var(--bg-mint-tint);
+        color: var(--brand-primary);
+      }
+      .title-icon mat-icon {
+        font-size: 20px;
+        width: 20px;
+        height: 20px;
+      }
+      .family-card .title-icon {
+        background: #fde8e3;
+        color: var(--brand-coral);
       }
       .all-clear {
         display: flex;
         align-items: center;
         gap: 6px;
+        color: var(--status-success-text);
+        font-weight: 500;
       }
       .alert-row {
         display: flex;
         gap: 10px;
         padding: 8px 0;
-        border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+        border-bottom: 1px solid rgba(22, 35, 54, 0.07);
       }
       .alert-row:last-of-type {
         border-bottom: none;
       }
       .alert-title {
-        font-weight: 500;
+        font-weight: 600;
       }
       .alert-meta {
         font-size: 0.85rem;
@@ -149,29 +353,34 @@ import { AlertItem, FamilyMember, ScheduleItem } from '../../core/models';
       .member-chips {
         display: flex;
         flex-wrap: wrap;
-        gap: 8px;
+        gap: 10px;
+        padding-top: 4px;
       }
       .member-chip {
         display: inline-flex;
         align-items: center;
-        gap: 6px;
-        padding: 4px 12px 4px 4px;
-        background: #eaf1f8;
-        border-radius: 20px;
+        gap: 8px;
+        padding: 5px 14px 5px 5px;
+        background: var(--bg-mint-tint);
+        border-radius: 999px;
         text-decoration: none;
-        color: #1a1c1e;
-        font-size: 0.9rem;
+        color: var(--text-primary);
+        font-weight: 600;
+        transition: background 150ms ease;
+      }
+      .member-chip:hover {
+        background: var(--brand-mint-ring);
       }
       .chip-avatar {
-        width: 24px;
-        height: 24px;
+        width: 32px;
+        height: 32px;
         border-radius: 50%;
-        background: #00639b;
         color: #fff;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        font-size: 0.75rem;
+        font-size: 0.85rem;
+        font-weight: 700;
       }
     `,
   ],
@@ -191,6 +400,21 @@ export class Dashboard {
       .slice(0, 8),
   );
 
+  protected readonly greeting = greetingFor(new Date());
+  protected readonly tip = tipFor(new Date());
+
+  protected overdueCount = computed(() => this.upcoming().filter((s) => this.isOverdue(s)).length);
+
+  protected statusLine = computed(() => {
+    const members = this.members().length;
+    const alerts = this.alerts().length;
+    const overdue = this.overdueCount();
+    if (members === 0) return "Let's get started. Add your family and we'll help keep everyone healthy and happy.";
+    if (overdue > 0) return `${overdue} ${overdue === 1 ? 'item is' : 'items are'} overdue. A quick check-in keeps everyone wagging.`;
+    if (alerts > 0) return `${alerts} ${alerts === 1 ? 'thing needs' : 'things need'} a look, but nothing to worry about. We've got your back.`;
+    return "Tails are wagging! Everyone's up to date.";
+  });
+
   constructor() {
     forkJoin({
       alerts: this.api.listAlerts(),
@@ -207,6 +431,10 @@ export class Dashboard {
     });
   }
 
+  protected firstName(name: string): string {
+    return name.trim().split(/\s+/)[0] ?? name;
+  }
+
   protected severityIcon(s: string): string {
     return s === 'urgent' ? 'error' : s === 'warning' ? 'warning' : 'info';
   }
@@ -214,4 +442,29 @@ export class Dashboard {
   protected isOverdue(s: ScheduleItem): boolean {
     return !!s.due_date && s.due_date < new Date().toISOString().slice(0, 10);
   }
+}
+
+function greetingFor(now: Date): string {
+  const h = now.getHours();
+  if (h < 12) return 'Good morning';
+  if (h < 18) return 'Good afternoon';
+  return 'Good evening';
+}
+
+const TIPS = [
+  'A glass of water before each meal is an easy family habit.',
+  'Snap a photo of vaccine cards after every visit, then upload it to Documents.',
+  'Ten minutes outside together counts. Even a short walk helps everyone sleep better.',
+  'Swap screens for a story at bedtime once this week.',
+  'Check the first-aid kit: bandages, thermometer and allergy meds still in date?',
+  'Fruit on the counter gets eaten. Fruit in the drawer gets forgotten.',
+  'Write down questions before a doctor visit so nothing gets missed.',
+  'Brush for two minutes, twice a day. A favorite song is about the right length.',
+  'Sunscreen works best 15 minutes before heading out.',
+  'A regular bedtime, even on weekends, helps kids (and corgis) feel their best.',
+];
+
+function tipFor(now: Date): string {
+  const day = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86_400_000);
+  return TIPS[day % TIPS.length];
 }

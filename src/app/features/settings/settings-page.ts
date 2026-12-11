@@ -105,7 +105,7 @@ import { ExtraField, RecordType } from '../../core/models';
         align-items: center;
         gap: 12px;
         padding: 10px 0;
-        border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+        border-bottom: 1px solid rgba(22, 35, 54, 0.07);
       }
       .type-row:last-child {
         border-bottom: none;
@@ -114,7 +114,7 @@ import { ExtraField, RecordType } from '../../core/models';
         font-weight: 500;
       }
       .type-meta code {
-        background: #eef1f4;
+        background: var(--bg-mint-tint);
         padding: 1px 5px;
         border-radius: 4px;
       }

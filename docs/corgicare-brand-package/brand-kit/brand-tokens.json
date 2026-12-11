@@ -1,0 +1,159 @@
+{
+  "brand": "CorgiCare",
+  "tagline": "Family Medicine",
+  "primaryLogo": "Clinic Crest Badge",
+  "faviconSubject": "Isolated corgi head only (16, 32, 48 px transparent ICO)",
+  "mascotColors": [
+    {
+      "name": "Clinic Crest Teal",
+      "hex": "#0F5C5B",
+      "role": "Badge ring and primary UI"
+    },
+    {
+      "name": "Seafoam Mint",
+      "hex": "#C7E8DF",
+      "role": "Crest cross and border ring"
+    },
+    {
+      "name": "Corgi Apricot",
+      "hex": "#EE9B48",
+      "role": "Mascot fur coat"
+    },
+    {
+      "name": "Warm Coral",
+      "hex": "#EE6D52",
+      "role": "Tongue, paws, and accents"
+    },
+    {
+      "name": "Ink Navy",
+      "hex": "#162336",
+      "role": "Linework and headings"
+    }
+  ],
+  "sitePalette": [
+    {
+      "group": "Canvases & surfaces",
+      "proportion": "60% of viewport",
+      "colors": [
+        {
+          "name": "Page Canvas",
+          "cssVar": "--bg-canvas",
+          "hex": "#F8FBFA",
+          "usage": "Main app & marketing page background"
+        },
+        {
+          "name": "Card Surface",
+          "cssVar": "--bg-surface",
+          "hex": "#FFFFFF",
+          "usage": "Patient cards, forms, and modals"
+        },
+        {
+          "name": "Soft Mint Wash",
+          "cssVar": "--bg-mint-tint",
+          "hex": "#EDF6F3",
+          "usage": "Callouts, selected rows, and crest wash"
+        },
+        {
+          "name": "Hairline Border",
+          "cssVar": "--border-subtle",
+          "hex": "#D8E4E0",
+          "usage": "Card outlines and section dividers"
+        }
+      ]
+    },
+    {
+      "group": "Typography & dark header",
+      "proportion": "30% structural",
+      "colors": [
+        {
+          "name": "Primary Ink",
+          "cssVar": "--text-primary",
+          "hex": "#162336",
+          "usage": "Headings and primary data labels"
+        },
+        {
+          "name": "Body Copy",
+          "cssVar": "--text-secondary",
+          "hex": "#445567",
+          "usage": "Visit summaries and descriptions"
+        },
+        {
+          "name": "Muted Caption",
+          "cssVar": "--text-muted",
+          "hex": "#64748B",
+          "usage": "Timestamps, helper text, metadata"
+        },
+        {
+          "name": "Dark Nav & Footer",
+          "cssVar": "--bg-dark-ink",
+          "hex": "#132234",
+          "usage": "Dark mode header and footer bands"
+        }
+      ]
+    },
+    {
+      "group": "Brand actions & warmth",
+      "proportion": "10% focal accent",
+      "colors": [
+        {
+          "name": "Crest Teal",
+          "cssVar": "--brand-primary",
+          "hex": "#0F5C5B",
+          "usage": "Primary buttons, active links, focus ring"
+        },
+        {
+          "name": "Teal Hover",
+          "cssVar": "--brand-primary-hover",
+          "hex": "#0B4645",
+          "usage": "Button hover and active states"
+        },
+        {
+          "name": "Corgi Apricot",
+          "cssVar": "--brand-apricot",
+          "hex": "#EE9B48",
+          "usage": "Warm highlights & illustrations (use dark ink)"
+        },
+        {
+          "name": "Coral Heart",
+          "cssVar": "--brand-coral",
+          "hex": "#E05A42",
+          "usage": "Care icons, heart markers, and emphasis"
+        }
+      ]
+    },
+    {
+      "group": "Clinical status colors",
+      "proportion": "Paired with text labels",
+      "colors": [
+        {
+          "name": "Confirmed Ink",
+          "cssVar": "--status-success-text",
+          "hex": "#137352",
+          "usage": "Up-to-date & confirmed labels on #E8F6F0"
+        },
+        {
+          "name": "Confirmed Wash",
+          "cssVar": "--status-success-bg",
+          "hex": "#E8F6F0",
+          "usage": "Confirmed status container fill"
+        },
+        {
+          "name": "Reminder Ink",
+          "cssVar": "--status-warning-text",
+          "hex": "#9A5612",
+          "usage": "Upcoming check-up labels on #FEF3E6"
+        },
+        {
+          "name": "Urgent Alert Ink",
+          "cssVar": "--status-alert-text",
+          "hex": "#B42318",
+          "usage": "Urgent care notices on #FEECEB"
+        }
+      ]
+    }
+  ],
+  "typography": {
+    "display": "Bricolage Grotesque",
+    "body": "Plus Jakarta Sans"
+  }
+}

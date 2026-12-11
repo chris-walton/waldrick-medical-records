@@ -1,13 +1,14 @@
 import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { catchError, of } from 'rxjs';
+import { catchError, map, of } from 'rxjs';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatListModule } from '@angular/material/list';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { ApiService } from './core/api.service';
 
 interface NavItem {
@@ -45,7 +46,15 @@ export class App {
     { path: '/settings', label: 'Settings', icon: 'settings' },
   ];
 
-  protected readonly opened = signal(true);
+  /** Under 600px the nav overlays the content and starts closed. */
+  protected readonly isHandset = toSignal(
+    inject(BreakpointObserver)
+      .observe('(max-width: 599px)')
+      .pipe(map((r) => r.matches)),
+    { initialValue: false },
+  );
+
+  protected readonly opened = signal(!window.matchMedia('(max-width: 599px)').matches);
 
   protected readonly identity = toSignal(
     this.api.me().pipe(catchError(() => of({ email: '' }))),
@@ -54,5 +63,10 @@ export class App {
 
   protected toggle(): void {
     this.opened.update((v) => !v);
+  }
+
+  /** Close the overlay nav after picking a page on small screens. */
+  protected navigated(): void {
+    if (this.isHandset()) this.opened.set(false);
   }
 }
