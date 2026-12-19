@@ -50,6 +50,10 @@ export class FamilyDetail {
   private dialog = inject(MatDialog);
 
   readonly id = input<string>('');
+  /** ?tab=vitals (from dashboard widgets) opens that tab. */
+  readonly tab = input<string>('');
+  private static readonly TABS = ['records', 'immunizations', 'vitals', 'schedule', 'documents'];
+  protected readonly initialTab = computed(() => Math.max(0, FamilyDetail.TABS.indexOf(this.tab())));
 
   protected member = signal<FamilyMember | null>(null);
   protected records = signal<HealthRecord[]>([]);

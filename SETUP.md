@@ -82,7 +82,9 @@ pulling it. `0007_ai_access.sql` adds AI access: `users.ai_enabled` / `ai_setup_
 (`member_guardians`), per-user AI settings (`ai_scopes`), family sharing (`ai_shares`), personal
 tokens (`ai_tokens`) and the AI activity log (`ai_activity`). `0008_member_waist.sql` adds
 `family_members.waist_cm` and seeds each member's height and waist from their newest weight
-reading; new weight readings now copy the profile's height and waist.
+reading; new weight readings now copy the profile's height and waist. `0009_dashboard_widgets.sql` adds
+`users.dashboard_json`, the dashboard widgets each person chose (blood pressure, weight, heart
+rate, emergency card, medications, coming up), saved per user so they follow them across devices.
 
 ## 5. First deploy
 
@@ -276,7 +278,10 @@ personal token, and point an MCP client (or `curl` with `Authorization: Bearer c
    in **Edit**, add two weights, and turn on **Show BMI & weight class** to see BMI, the
    shaded weight classes and the healthy-weight range. The BP reading's pulse also appears
    on the **Heart rate** card, where **Add heart rate** logs one on its own.
-7. **AI** page → **Get started** → choose access → **Create a token** → run the Claude Code or
+7. **Dashboard** → **Add a widget** → *Blood pressure* for yourself → it shows the latest
+   reading and a chart; switch **1M / 3M / 1Y / All**, then use its **+** to log a reading and
+   watch it update. Remove it from the widget's **⋮** menu.
+8. **AI** page → **Get started** → choose access → **Create a token** → run the Claude Code or
    Gemini CLI command (or add the connector in ChatGPT / claude.ai) and ask for your emergency
    card. The request appears under **Activity**.
 

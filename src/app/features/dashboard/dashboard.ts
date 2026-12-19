@@ -1,7 +1,10 @@
 import { Component, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
+import { MatDialog } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
@@ -9,7 +12,15 @@ import { MatChipsModule } from '@angular/material/chips';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
-import { AlertItem, FamilyMember, ScheduleItem } from '../../core/models';
+import { AlertItem, DashboardWidget, FamilyMember, ScheduleItem } from '../../core/models';
+import { VitalWidget } from './vital-widget';
+import { RecordsWidget } from './records-widget';
+import { ScheduleWidget } from './schedule-widget';
+import { AddWidgetDialog, AddWidgetData, AddWidgetResult } from './add-widget-dialog';
+import { HttpErrorResponse } from '@angular/common/http';
+
+/** Mirrors MAX_WIDGETS in worker/routes/me.ts. */
+const MAX_WIDGETS = 24;
 
 @Component({
   selector: 'app-dashboard',
@@ -21,6 +32,9 @@ import { AlertItem, FamilyMember, ScheduleItem } from '../../core/models';
     MatButtonModule,
     MatChipsModule,
     MatProgressBarModule,
+    VitalWidget,
+    RecordsWidget,
+    ScheduleWidget,
   ],
   template: `
     <div class="page">
@@ -69,6 +83,51 @@ import { AlertItem, FamilyMember, ScheduleItem } from '../../core/models';
             <p class="tip-text">{{ tip }}</p>
           </div>
         </aside>
+
+        <section class="widgets" aria-labelledby="widgets-title">
+          <div class="widgets-head">
+            <h2 id="widgets-title">My widgets</h2>
+            @if (widgetList().length) {
+              <button mat-stroked-button (click)="addWidget()"><mat-icon>add</mat-icon> Add widget</button>
+            }
+          </div>
+          @if (widgetList().length) {
+            <div class="widget-grid">
+              @for (w of widgetList(); track w.widget.id; let i = $index, last = $last) {
+                @switch (w.widget.type) {
+                  @case ('emergency') {
+                    <app-records-widget [widget]="w.widget" [member]="w.member" [canMoveUp]="i > 0" [canMoveDown]="!last" (remove)="removeWidget(w.widget)" (move)="moveWidget(w.widget.id, $event)" />
+                  }
+                  @case ('medications') {
+                    <app-records-widget [widget]="w.widget" [member]="w.member" [canMoveUp]="i > 0" [canMoveDown]="!last" (remove)="removeWidget(w.widget)" (move)="moveWidget(w.widget.id, $event)" />
+                  }
+                  @case ('schedule') {
+                    <app-schedule-widget [widget]="w.widget" [member]="w.member" [members]="members()" [canMoveUp]="i > 0" [canMoveDown]="!last" (remove)="removeWidget(w.widget)" (move)="moveWidget(w.widget.id, $event)" />
+                  }
+                  @default {
+                    <app-vital-widget [widget]="w.widget" [member]="w.member" [canMoveUp]="i > 0" [canMoveDown]="!last" (remove)="removeWidget(w.widget)" (move)="moveWidget(w.widget.id, $event)" />
+                  }
+                }
+              }
+            </div>
+          } @else if (members().length === 0) {
+            <a class="widget-empty" routerLink="/family">
+              <span class="widget-empty-icon" aria-hidden="true"><mat-icon>group_add</mat-icon></span>
+              <span>
+                <b>Add a family member first</b>
+                <span class="muted">Widgets show one person's readings, records or schedule. Add someone on the Family page, then pin widgets here.</span>
+              </span>
+            </a>
+          } @else {
+            <button class="widget-empty" (click)="addWidget()">
+              <span class="widget-empty-icon" aria-hidden="true"><mat-icon>add</mat-icon></span>
+              <span>
+                <b>Add a widget</b>
+                <span class="muted">Pin blood pressure, weight, heart rate, an emergency card, medications or what's coming up, each with a + to add something new.</span>
+              </span>
+            </button>
+          }
+        </section>
 
         <div class="dash-grid">
           <mat-card class="family-card">
@@ -299,6 +358,67 @@ import { AlertItem, FamilyMember, ScheduleItem } from '../../core/models';
         color: var(--text-primary);
       }
 
+      .widgets {
+        margin-bottom: 24px;
+      }
+      .widgets-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 12px;
+      }
+      .widgets-head h2 {
+        margin: 0;
+        font-size: 1.15rem;
+      }
+      .widget-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
+        gap: 16px;
+        align-items: stretch;
+      }
+      .widget-empty {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        width: 100%;
+        padding: 18px 20px;
+        border: 2px dashed var(--border-subtle);
+        border-radius: 20px;
+        background: transparent;
+        text-align: left;
+        font: inherit;
+        color: var(--text-primary);
+        cursor: pointer;
+        line-height: 1.45;
+      }
+      a.widget-empty {
+        box-sizing: border-box;
+        text-decoration: none;
+      }
+      .widget-empty:hover {
+        border-color: var(--brand-mint-ring);
+        background: var(--bg-mint-tint);
+      }
+      .widget-empty:focus-visible {
+        outline: 3px solid var(--brand-mint-ring);
+        outline-offset: 2px;
+      }
+      .widget-empty b {
+        display: block;
+      }
+      .widget-empty-icon {
+        flex: none;
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--brand-primary);
+        color: #fff;
+      }
       .dash-grid {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
@@ -432,19 +552,116 @@ export class Dashboard {
     return "Tails are wagging! Everyone's up to date.";
   });
 
+  private dialog = inject(MatDialog);
+  private snackbar = inject(MatSnackBar);
+  protected widgets = signal<DashboardWidget[]>([]);
+  /** Widgets paired with their family member; widgets for removed members drop out. */
+  protected widgetList = computed(() =>
+    this.widgets()
+      .map((widget) => ({ widget, member: this.members().find((m) => m.id === widget.member_id) }))
+      .filter((w): w is { widget: DashboardWidget; member: FamilyMember } => !!w.member),
+  );
+
   constructor() {
     forkJoin({
       alerts: this.api.listAlerts(),
       members: this.api.listFamily(),
       schedule: this.api.listSchedule(),
+      // Widgets are optional: a failure here shouldn't blank the dashboard.
+      widgets: this.api.dashboardWidgets().pipe(catchError(() => of({ widgets: [] as DashboardWidget[] }))),
     }).subscribe({
       next: (res) => {
         this.alerts.set(res.alerts.slice(0, 8));
         this.members.set(res.members);
         this.allSchedule.set(res.schedule);
+        this.widgets.set(res.widgets.widgets);
         this.loading.set(false);
       },
       error: () => this.loading.set(false),
+    });
+  }
+
+  protected addWidget(): void {
+    if (!this.members().length) return;
+    if (this.widgets().length >= MAX_WIDGETS) {
+      this.snackbar.open(`You can have up to ${MAX_WIDGETS} widgets. Remove one to add another.`, 'OK', { duration: 6000 });
+      return;
+    }
+    const data: AddWidgetData = {
+      members: this.members(),
+      defaultMemberId: this.auth.identity()?.family_member_id ?? null,
+      existing: this.widgets(),
+    };
+    this.dialog
+      .open<AddWidgetDialog, AddWidgetData, AddWidgetResult>(AddWidgetDialog, { data, width: '520px' })
+      .afterClosed()
+      .subscribe((res) => {
+        if (!res) return;
+        this.saveWidgets([...this.widgets(), { id: crypto.randomUUID(), ...res }]);
+      });
+  }
+
+  protected removeWidget(w: DashboardWidget): void {
+    const index = this.widgets().findIndex((x) => x.id === w.id);
+    this.saveWidgets(this.widgets().filter((x) => x.id !== w.id), () => {
+      this.snackbar
+        .open('Widget removed.', 'Undo', { duration: 5000 })
+        .onAction()
+        .subscribe(() => {
+          // Put it back into the list as it is now, so changes made since aren't lost.
+          const now = this.widgets();
+          if (now.some((x) => x.id === w.id)) return;
+          const next = [...now];
+          next.splice(Math.min(Math.max(index, 0), next.length), 0, w);
+          this.saveWidgets(next);
+        });
+    });
+  }
+
+  /** Swap with the neighbouring visible widget, by id, so hidden widgets can't skew the index. */
+  protected moveWidget(id: string, dir: -1 | 1): void {
+    const visible = this.widgetList().map((w) => w.widget.id);
+    const from = visible.indexOf(id);
+    const otherId = visible[from + dir];
+    if (from < 0 || !otherId) return;
+    const list = [...this.widgets()];
+    const a = list.findIndex((w) => w.id === id);
+    const b = list.findIndex((w) => w.id === otherId);
+    [list[a], list[b]] = [list[b], list[a]];
+    this.saveWidgets(list);
+  }
+
+  /**
+   * Optimistic: show the change at once, roll back and say so if the save fails. Widgets for
+   * family members that no longer exist are dropped first; the server rejects them.
+   */
+  private saveWidgets(next: DashboardWidget[], done?: () => void): void {
+    const known = new Set(this.members().map((m) => m.id));
+    const pruned = next.filter((w) => known.has(w.member_id));
+    const before = this.widgets();
+    this.widgets.set(pruned);
+    this.api.saveDashboardWidgets(pruned).subscribe({
+      next: (res) => {
+        this.widgets.set(this.keepUnchanged(res.widgets));
+        done?.();
+      },
+      error: (err: HttpErrorResponse) => {
+        this.widgets.set(before);
+        const reason = typeof err.error?.error === 'string' ? err.error.error : 'Please try again.';
+        this.snackbar.open(`Couldn't save your widgets. ${reason}`, 'OK', { duration: 6000 });
+      },
+    });
+  }
+
+  /**
+   * Reuse the current object for any widget the server returned unchanged, so widget inputs
+   * keep their reference and the widgets don't refetch their data after every save.
+   */
+  private keepUnchanged(saved: DashboardWidget[]): DashboardWidget[] {
+    const current = new Map(this.widgets().map((w) => [w.id, w]));
+    return saved.map((w) => {
+      const old = current.get(w.id);
+      return old && old.type === w.type && old.member_id === w.member_id ? old : w;
     });
   }
 
