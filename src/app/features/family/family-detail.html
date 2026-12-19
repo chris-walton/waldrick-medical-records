@@ -78,7 +78,12 @@
                         >{{ r.record_type_label }}</span
                       >
                     </td>
-                    <td>{{ r.title }}</td>
+                    <td>
+                      {{ r.title }}
+                      @if (r.is_private) {
+                        <app-private-badge />
+                      }
+                    </td>
                     <td class="col-date">{{ recordDate(r) }}</td>
                     <td>{{ r.provider || '—' }}</td>
                     <td>{{ r.location || '—' }}</td>
@@ -128,7 +133,12 @@
               <tbody>
                 @for (r of immunizations(); track r.id) {
                   <tr>
-                    <td>{{ r.title }}</td>
+                    <td>
+                      {{ r.title }}
+                      @if (r.is_private) {
+                        <app-private-badge />
+                      }
+                    </td>
                     <td class="col-date">{{ recordDate(r) }}</td>
                     <td>{{ r.location || '—' }}</td>
                     <td class="muted">{{ extras(r) || '—' }}</td>
@@ -184,7 +194,12 @@
               <tbody>
                 @for (s of schedule(); track s.id) {
                   <tr [class.overdue-row]="isOverdue(s)">
-                    <td>{{ s.title }}</td>
+                    <td>
+                      {{ s.title }}
+                      @if (s.is_private) {
+                        <app-private-badge />
+                      }
+                    </td>
                     <td>{{ s.record_type_label || '—' }}</td>
                     <td class="col-date">
                       {{ s.due_date ? (s.due_date | date: 'mediumDate') : '—' }}
@@ -226,6 +241,11 @@
           <div class="tab-actions">
             <span class="muted">{{ documents().length }} document(s)</span>
             <span class="spacer"></span>
+            @if (canMakePrivate()) {
+              <mat-slide-toggle [checked]="uploadPrivate()" (change)="uploadPrivate.set($event.checked)">
+                Upload as private
+              </mat-slide-toggle>
+            }
             <button mat-flat-button color="primary" (click)="fileInput.click()">
               <mat-icon>upload_file</mat-icon> Upload
             </button>
@@ -253,6 +273,9 @@
                       <a [href]="downloadUrl(d.id)" target="_blank" rel="noopener" class="doc-link">
                         <mat-icon>insert_drive_file</mat-icon> {{ d.filename }}
                       </a>
+                      @if (d.is_private || d.record_is_private) {
+                        <app-private-badge />
+                      }
                     </td>
                     <td class="muted">{{ formatSize(d.size_bytes) }}</td>
                     <td class="muted col-date">{{ d.uploaded_at | date: 'medium' }}</td>
@@ -266,6 +289,16 @@
                       >
                         <mat-icon>download</mat-icon>
                       </a>
+                      @if (canMakePrivate() && !d.record_is_private) {
+                        <button
+                          mat-icon-button
+                          [matTooltip]="d.is_private ? 'Share with the family' : 'Make private'"
+                          [attr.aria-label]="d.is_private ? 'Share ' + d.filename + ' with the family' : 'Make ' + d.filename + ' private'"
+                          (click)="toggleDocumentPrivate(d)"
+                        >
+                          <mat-icon>{{ d.is_private ? 'lock_open' : 'lock' }}</mat-icon>
+                        </button>
+                      }
                       <button mat-icon-button (click)="deleteDocument(d)">
                         <mat-icon>delete</mat-icon>
                       </button>

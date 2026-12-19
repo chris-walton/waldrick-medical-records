@@ -23,6 +23,9 @@ Runs as a **single Cloudflare Worker** that serves an **Angular** single-page ap
 - **Extensible record types** — add new categories from Settings (label, icon, custom fields)
   with no code changes. Immunizations are just the first built-in type.
 - **Family access** — admins invite each family member by Gmail and choose who else is an admin.
+- **Private items** — a record, document, vitals reading, schedule item or alert can be kept
+  private ("Keep private"). Only that person and their guardians see it; the rest of the family,
+  admins included, and their AI apps don't.
 - **AI** — an MCP server at `/mcp` lets ChatGPT, Claude or Gemini read and add records. Admins
   choose who may use it; each person picks what their AI can see and what it shares with the
   rest of the family's AI (for example an emergency card).

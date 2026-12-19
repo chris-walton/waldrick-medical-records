@@ -12,6 +12,9 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatDialog } from '@angular/material/dialog';
 import { ApiService } from '../../core/api.service';
+import { AuthService } from '../../core/auth.service';
+import { PrivateBadge } from '../../shared/private';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import {
   DocumentMeta,
   FamilyMember,
@@ -40,6 +43,8 @@ import { formatHeight } from '../../core/health-metrics';
     MatProgressBarModule,
     MatTooltipModule,
     VitalsPanel,
+    PrivateBadge,
+    MatSlideToggleModule,
   ],
   templateUrl: './family-detail.html',
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -48,8 +53,12 @@ import { formatHeight } from '../../core/health-metrics';
 export class FamilyDetail {
   private api = inject(ApiService);
   private dialog = inject(MatDialog);
+  private auth = inject(AuthService);
 
   readonly id = input<string>('');
+  /** The signed-in user manages this member, so can keep their items private. */
+  protected canMakePrivate = computed(() => this.auth.manages(this.id()));
+  protected uploadPrivate = signal(false);
   /** ?tab=vitals (from dashboard widgets) opens that tab. */
   readonly tab = input<string>('');
   private static readonly TABS = ['records', 'immunizations', 'vitals', 'schedule', 'documents'];
@@ -255,10 +264,15 @@ export class FamilyDetail {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     if (!file) return;
-    this.api.uploadDocument(file, { familyMemberId: this.id() }).subscribe(() => {
+    const isPrivate = this.canMakePrivate() && this.uploadPrivate();
+    this.api.uploadDocument(file, { familyMemberId: this.id(), isPrivate }).subscribe(() => {
       input.value = '';
       this.reloadDocuments();
     });
+  }
+
+  protected toggleDocumentPrivate(d: DocumentMeta): void {
+    this.api.setDocumentPrivate(d.id, !d.is_private).subscribe(() => this.reloadDocuments());
   }
 
   protected deleteDocument(d: DocumentMeta): void {

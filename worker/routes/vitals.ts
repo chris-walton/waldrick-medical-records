@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import type { Ctx } from '../types';
 import { nowIso, pick, setClause, uuid } from '../db';
+import { checkPrivate, loadVisible, visibleSql } from '../privacy';
 
 type Kind = 'bp' | 'hr' | 'weight';
 const KINDS: readonly Kind[] = ['bp', 'hr', 'weight'];
@@ -14,6 +15,7 @@ const VALUE_FIELDS = [
   'height_cm',
   'waist_cm',
   'notes',
+  'is_private',
 ] as const;
 const CREATE_FIELDS = ['family_member_id', 'kind', ...VALUE_FIELDS] as const;
 
@@ -71,13 +73,14 @@ app.get('/', async (c) => {
   const familyMemberId = c.req.query('familyMemberId');
   if (!familyMemberId) return c.json({ error: 'familyMemberId is required' }, 400);
   const kind = c.req.query('kind');
-  let sql = 'SELECT * FROM vitals WHERE family_member_id = ?';
-  const binds: unknown[] = [familyMemberId];
+  const visible = visibleSql('v', c.get('userId'));
+  let sql = `SELECT v.* FROM vitals v WHERE v.family_member_id = ? AND ${visible.sql}`;
+  const binds: unknown[] = [familyMemberId, ...visible.binds];
   if (kind) {
-    sql += ' AND kind = ?';
+    sql += ' AND v.kind = ?';
     binds.push(kind);
   }
-  sql += ' ORDER BY measured_at ASC';
+  sql += ' ORDER BY v.measured_at ASC';
   const { results } = await c.env.DB.prepare(sql).bind(...binds).all();
   return c.json(results);
 });
@@ -90,6 +93,8 @@ app.post('/', async (c) => {
   if (!data.measured_at) return c.json({ error: 'measured_at is required' }, 400);
   const err = normalise(data) ?? checkRequired(data.kind as Kind, data);
   if (err) return c.json({ error: err }, 400);
+  const priv = await checkPrivate(c.env.DB, c.get('userId'), data.family_member_id as string, data.is_private);
+  if ('error' in priv) return c.json({ error: priv.error }, priv.status);
 
   // Weight readings take height and waist from the member profile unless the caller sends
   // them, so each reading keeps the measurements current when it was taken.
@@ -106,8 +111,8 @@ app.post('/', async (c) => {
   const ts = nowIso();
   await c.env.DB.prepare(
     `INSERT INTO vitals
-       (id, family_member_id, kind, measured_at, systolic, diastolic, pulse, weight_kg, height_cm, waist_cm, notes, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (id, family_member_id, kind, measured_at, systolic, diastolic, pulse, weight_kg, height_cm, waist_cm, notes, is_private, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
     .bind(
       id,
@@ -121,6 +126,7 @@ app.post('/', async (c) => {
       data.height_cm ?? null,
       data.waist_cm ?? null,
       data.notes ?? null,
+      priv.value ?? 0,
       ts,
       ts,
     )
@@ -131,6 +137,7 @@ app.post('/', async (c) => {
 
 app.patch('/:id', async (c) => {
   const id = c.req.param('id');
+  if (!(await loadVisible(c.env.DB, 'vitals', id, c.get('userId')))) return c.json({ error: 'Not found' }, 404);
   const existing = await c.env.DB.prepare('SELECT * FROM vitals WHERE id = ?')
     .bind(id)
     .first<Record<string, unknown>>();
@@ -138,6 +145,11 @@ app.patch('/:id', async (c) => {
   const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
   const data = pick<Record<string, unknown>>(body, VALUE_FIELDS);
   if (Object.keys(data).length === 0) return c.json({ error: 'No updatable fields' }, 400);
+  if ('is_private' in data) {
+    const priv = await checkPrivate(c.env.DB, c.get('userId'), existing.family_member_id as string, data.is_private);
+    if ('error' in priv) return c.json({ error: priv.error }, priv.status);
+    data.is_private = priv.value;
+  }
   const err = normalise(data) ?? checkRequired(existing.kind as Kind, { ...existing, ...data });
   if (err) return c.json({ error: err }, 400);
   const { clause, values } = setClause({ ...data, updated_at: nowIso() });
@@ -149,7 +161,9 @@ app.patch('/:id', async (c) => {
 });
 
 app.delete('/:id', async (c) => {
-  await c.env.DB.prepare('DELETE FROM vitals WHERE id = ?').bind(c.req.param('id')).run();
+  const id = c.req.param('id');
+  if (!(await loadVisible(c.env.DB, 'vitals', id, c.get('userId')))) return c.json({ error: 'Not found' }, 404);
+  await c.env.DB.prepare('DELETE FROM vitals WHERE id = ?').bind(id).run();
   return c.json({ ok: true });
 });
 

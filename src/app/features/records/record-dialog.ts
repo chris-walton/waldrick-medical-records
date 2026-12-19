@@ -8,6 +8,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { ApiService } from '../../core/api.service';
 import { DatePrecision, ExtraField, HealthRecord, RecordType } from '../../core/models';
+import { PrivateToggle } from '../../shared/private';
 
 export interface RecordDialogData {
   record?: HealthRecord;
@@ -27,6 +28,7 @@ export interface RecordDialogData {
     MatSelectModule,
     MatButtonModule,
     MatButtonToggleModule,
+    PrivateToggle,
   ],
   template: `
     <h2 mat-dialog-title>{{ editing ? 'Edit' : 'Add' }} record</h2>
@@ -115,6 +117,8 @@ export interface RecordDialogData {
           <mat-label>Notes</mat-label>
           <textarea matInput rows="2" [(ngModel)]="model.notes" name="notes"></textarea>
         </mat-form-field>
+
+        <app-private-toggle [memberId]="memberId" [(checked)]="isPrivate" />
       </form>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
@@ -187,6 +191,9 @@ export class RecordDialog {
     }
   });
 
+  protected readonly memberId = this.data.record?.family_member_id ?? this.data.familyMemberId;
+  protected isPrivate = !!this.data.record?.is_private;
+
   protected extra: Record<string, string> = this.parseData(this.data.record?.data_json);
 
   protected readonly extraFields = computed<ExtraField[]>(() => {
@@ -234,6 +241,7 @@ export class RecordDialog {
       date_precision: this.precision(),
       record_type_id: this.typeId(),
       data_json: Object.keys(cleanExtra).length ? JSON.stringify(cleanExtra) : null,
+      is_private: this.isPrivate ? 1 : 0,
     };
     const req = this.editing
       ? this.api.updateRecord(this.data.record!.id, body)

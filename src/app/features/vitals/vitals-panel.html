@@ -147,7 +147,7 @@
                   }
                 </td>
               }
-              <td class="muted">{{ v.notes || '' }}</td>
+              <td class="muted">{{ v.notes || '' }}@if (v.is_private) {<app-private-badge />}</td>
               <td class="row-actions">
                 <button mat-icon-button (click)="edit(v)" aria-label="Edit reading"><mat-icon>edit</mat-icon></button>
                 <button mat-icon-button (click)="remove(v)" aria-label="Delete reading"><mat-icon>delete</mat-icon></button>
@@ -265,7 +265,7 @@
                 </td>
               }
               <td class="muted">{{ v.kind === 'bp' ? 'BP ' + v.systolic + '/' + v.diastolic : 'On its own' }}</td>
-              <td class="muted">{{ v.notes || '' }}</td>
+              <td class="muted">{{ v.notes || '' }}@if (v.is_private) {<app-private-badge />}</td>
               <td class="row-actions">
                 @if (v.kind === 'bp') {
                   <button mat-icon-button (click)="edit(v)" aria-label="Edit the blood pressure reading this pulse belongs to" matTooltip="Edit the blood pressure reading">
@@ -452,7 +452,7 @@
                 </td>
               }
               <td class="num">{{ r.v.waist_cm != null ? fmtLength(r.v.waist_cm) : '—' }}</td>
-              <td class="muted">{{ r.v.notes || '' }}</td>
+              <td class="muted">{{ r.v.notes || '' }}@if (r.v.is_private) {<app-private-badge />}</td>
               <td class="row-actions">
                 <button mat-icon-button (click)="edit(r.v)" aria-label="Edit weight"><mat-icon>edit</mat-icon></button>
                 <button mat-icon-button (click)="remove(r.v)" aria-label="Delete weight"><mat-icon>delete</mat-icon></button>

@@ -1,6 +1,6 @@
 import { McpServer, createMcpHandler } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import type { Hono } from 'hono';
+import { Hono } from 'hono';
 import type { Bindings, Ctx } from '../types';
 import { nowIso, uuid } from '../db';
 import family from '../routes/family';
@@ -9,6 +9,7 @@ import vitals from '../routes/vitals';
 import schedule from '../routes/schedule';
 import alerts from '../routes/alerts';
 import documents from '../routes/documents';
+import { loadVisible, visibleSql } from '../privacy';
 import {
   type Bucket,
   type Level,
@@ -147,8 +148,20 @@ function buildServer(p: Principal, env: Bindings, ctx: ExecutionContext): McpSer
   /** Family-wide rows (no member) follow the user's own setting. */
   const ownAtLeast = (bucket: Bucket, need: Level) => (p.own[bucket] ?? 0) >= need;
 
+  /** Runs a route as this user, so its private-item filtering applies to the AI too. */
+  const asUser = (app: Hono<Ctx>) => {
+    const wrapped = new Hono<Ctx>();
+    wrapped.use('*', async (c, next) => {
+      c.set('userId', p.userId);
+      c.set('userEmail', p.email);
+      c.set('userRole', 'member');
+      await next();
+    });
+    return wrapped.route('/', app);
+  };
+
   const call = async (app: Hono<Ctx>, method: string, path: string, body?: unknown) => {
-    const res = await app.request(
+    const res = await asUser(app).request(
       path,
       body === undefined
         ? { method }
@@ -165,9 +178,8 @@ function buildServer(p: Principal, env: Bindings, ctx: ExecutionContext): McpSer
   };
 
   const ownerOf = async (table: 'records' | 'vitals' | 'schedule_items' | 'alerts' | 'documents', id: string) => {
-    const row = await env.DB.prepare(`SELECT family_member_id FROM ${table} WHERE id = ?`)
-      .bind(id)
-      .first<{ family_member_id: string | null }>();
+    // Items private to someone this user doesn't manage look missing.
+    const row = await loadVisible(env.DB, table, id, p.userId);
     if (!row) throw new ToolError('Not found.');
     return row.family_member_id;
   };
@@ -217,6 +229,7 @@ function buildServer(p: Principal, env: Bindings, ctx: ExecutionContext): McpSer
         id: m.id,
         name: m.name,
         is_you: m.id === p.ownMemberId,
+        can_make_private: p.managed.has(m.id),
         access: accessSummary(p, m.id),
       }));
       return { result: json({ you: p.email, members: visible }) };
@@ -237,6 +250,7 @@ function buildServer(p: Principal, env: Bindings, ctx: ExecutionContext): McpSer
     tool('get_emergency_card', 'read', async ({ member: ref }: { member: string }) => {
       const m = member(ref);
       if (!canReadEmergency(p, m.id)) ensure(m, 'emergency', 1);
+      const visible = visibleSql('r', p.userId);
       const [profile, rows] = await env.DB.batch([
         env.DB.prepare(
           'SELECT name, date_of_birth, sex, blood_type, height_cm FROM family_members WHERE id = ?',
@@ -244,9 +258,9 @@ function buildServer(p: Principal, env: Bindings, ctx: ExecutionContext): McpSer
         env.DB.prepare(
           `SELECT rt.key AS type, r.title, r.event_date, r.status, r.data_json, r.notes
              FROM records r JOIN record_types rt ON rt.id = r.record_type_id
-            WHERE r.family_member_id = ? AND rt.key IN ('allergy', 'medication', 'condition')
+            WHERE r.family_member_id = ? AND rt.key IN ('allergy', 'medication', 'condition') AND ${visible.sql}
             ORDER BY rt.sort_order, COALESCE(r.event_date, r.created_at) DESC`,
-        ).bind(m.id),
+        ).bind(m.id, ...visible.binds),
       ]);
       const list = (rows.results as Record<string, unknown>[]).map(expandData);
       const of = (type: string, past: boolean) =>
@@ -424,6 +438,7 @@ function buildServer(p: Principal, env: Bindings, ctx: ExecutionContext): McpSer
       annotations: RO,
     },
     tool('get_document', 'read', async ({ document_id }: { document_id: string }) => {
+      if (!(await loadVisible(env.DB, 'documents', document_id, p.userId))) throw new ToolError('Not found.');
       const doc = await env.DB.prepare(
         'SELECT id, family_member_id, r2_key, filename, content_type, size_bytes FROM documents WHERE id = ?',
       )
@@ -454,6 +469,14 @@ function buildServer(p: Principal, env: Bindings, ctx: ExecutionContext): McpSer
 
   // --- write tools (add and edit only; deleting stays in the app) ---
 
+  const privateField = z
+    .boolean()
+    .optional()
+    .describe(
+      'true keeps it private: only this person and their guardians can see it, not the rest of the family. ' +
+        'Only set it when the user asks, and only for someone they manage (is_you, or a child they look after).',
+    );
+
   const recordFields = {
     title: z.string().describe('e.g. the vaccine, medication, allergen or condition name.'),
     event_date: z.string().optional().describe('YYYY-MM-DD, YYYY-MM or YYYY.'),
@@ -463,6 +486,7 @@ function buildServer(p: Principal, env: Bindings, ctx: ExecutionContext): McpSer
     status: z.string().optional(),
     data: z.record(z.string(), z.unknown()).optional().describe('Type-specific fields, see list_record_types.'),
     notes: z.string().optional(),
+    is_private: privateField,
   };
 
   const recordBody = (a: Record<string, unknown>) => {
@@ -535,6 +559,7 @@ function buildServer(p: Principal, env: Bindings, ctx: ExecutionContext): McpSer
       .optional()
       .describe('Centimetres (weight). Omit to use the profile waist (needs profile access); change that with update_profile.'),
     notes: z.string().optional(),
+    is_private: privateField,
   };
 
   server.registerTool(
@@ -583,11 +608,12 @@ function buildServer(p: Principal, env: Bindings, ctx: ExecutionContext): McpSer
     record_type: z.string().optional().describe('Record type key logged when the item is completed.'),
     recurrence: z.string().optional().describe('Free text or ISO-8601 duration, e.g. P1Y.'),
     notes: z.string().optional(),
+    is_private: privateField,
   };
 
   const scheduleBody = async (a: Record<string, unknown>) => {
     const out: Record<string, unknown> = {};
-    for (const k of ['title', 'due_date', 'recurrence', 'notes', 'status'] as const) {
+    for (const k of ['title', 'due_date', 'recurrence', 'notes', 'status', 'is_private'] as const) {
       if (a[k] !== undefined) out[k] = a[k];
     }
     if (typeof a.record_type === 'string') out.record_type_id = await recordTypeId(a.record_type);
@@ -658,6 +684,7 @@ function buildServer(p: Principal, env: Bindings, ctx: ExecutionContext): McpSer
     title: z.string(),
     message: z.string().optional(),
     due_date: z.string().optional().describe('YYYY-MM-DD'),
+    is_private: privateField,
   };
 
   server.registerTool(

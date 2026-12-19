@@ -8,6 +8,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatDialog } from '@angular/material/dialog';
 import { ApiService } from '../../core/api.service';
+import { PrivateBadge } from '../../shared/private';
 import { FamilyMember, RecordType, ScheduleItem } from '../../core/models';
 import { ScheduleDialog } from './schedule-dialog';
 import { ConfirmDialog } from '../../shared/confirm-dialog';
@@ -15,6 +16,7 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
 @Component({
   selector: 'app-schedule-page',
   imports: [
+    PrivateBadge,
     DatePipe,
     RouterLink,
     MatButtonModule,
@@ -53,7 +55,7 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
               @for (s of items(); track s.id) {
                 <tr [class.overdue-row]="isOverdue(s)">
                   <td>{{ s.family_member_name }}</td>
-                  <td>{{ s.title }}</td>
+                  <td>{{ s.title }}@if (s.is_private) {<app-private-badge />}</td>
                   <td>{{ s.record_type_label || '—' }}</td>
                   <td class="col-date">
                     {{ s.due_date ? (s.due_date | date: 'mediumDate') : '—' }}

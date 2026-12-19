@@ -85,6 +85,10 @@ tokens (`ai_tokens`) and the AI activity log (`ai_activity`). `0008_member_waist
 reading; new weight readings now copy the profile's height and waist. `0009_dashboard_widgets.sql` adds
 `users.dashboard_json`, the dashboard widgets each person chose (blood pressure, weight, heart
 rate, emergency card, medications, coming up), saved per user so they follow them across devices.
+`0010_private_items.sql` adds `is_private` to `records`, `documents`, `vitals`,
+`schedule_items` and `alerts`. A private item is visible only to the user linked to its family
+member and that member's guardians (Settings → Family access), in the app and through `/mcp`;
+admins get no exception. Run `pnpm db:migrate:remote` before deploying code that includes it.
 
 ## 5. First deploy
 
@@ -225,7 +229,8 @@ What a user's AI can do is worked out on every call (`worker/ai/access.ts`):
 
 Locally the Worker uses a **dev bypass** so you don't need Supabase: when `DEV_MODE=true` it
 skips the session cookie and treats the request as `DEV_USER_EMAIL`, created as an admin in
-the local `users` table on first use. This is configured in **`.dev.vars`** (gitignored) and is
+the local `users` table on first use and made a guardian of every family member, so it can use
+private items. This is configured in **`.dev.vars`** (gitignored) and is
 never present on the deployed Worker. The bypass only works when `cf-connecting-ip` is a
 loopback address, which is true under `wrangler dev` and never on Cloudflare's edge (it always
 sets that header to the real client IP). Anywhere else the Worker answers every `/api` request
@@ -281,6 +286,9 @@ personal token, and point an MCP client (or `curl` with `Authorization: Bearer c
 7. **Dashboard** → **Add a widget** → *Blood pressure* for yourself → it shows the latest
    reading and a chart; switch **1M / 3M / 1Y / All**, then use its **+** to log a reading and
    watch it update. Remove it from the widget's **⋮** menu.
+   **Keep private** switch shows on every dialog. Add a record with it on: it shows a lock, and
+   another user who doesn't manage that member (query `/api/records` with their session) doesn't
+   see it.
 8. **AI** page → **Get started** → choose access → **Create a token** → run the Claude Code or
    Gemini CLI command (or add the connector in ChatGPT / claude.ai) and ask for your emergency
    card. The request appears under **Activity**.

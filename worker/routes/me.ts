@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import type { Ctx } from '../types';
+import { managedMemberIds } from '../privacy';
 import { nowIso, uuid } from '../db';
 
 const app = new Hono<Ctx>();
@@ -17,6 +18,8 @@ app.get('/', async (c) => {
     role: c.get('userRole'),
     family_member_id: row?.family_member_id ?? null,
     family_member_name: row?.family_member_name ?? null,
+    // Members whose items this user can mark private (and see when private).
+    managed_member_ids: [...(await managedMemberIds(c.env.DB, c.get('userId')))],
     dev: c.env.DEV_MODE === 'true',
   });
 });
