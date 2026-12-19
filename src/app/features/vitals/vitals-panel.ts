@@ -34,6 +34,7 @@ import {
 } from '../../core/health-metrics';
 import { ChartBand, ChartRefLine, ChartSeries, TrendChart } from './trend-chart';
 import { VitalDialog, VitalDialogData } from './vital-dialog';
+import { readPref, writePref } from './prefs';
 import { ConfirmDialog } from '../../shared/confirm-dialog';
 
 type Range = '30' | '90' | '365' | 'all';
@@ -53,21 +54,6 @@ function fmtAt(at: string): string {
 }
 
 const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
-
-function readPref<T extends string>(key: string, fallback: T): T {
-  try {
-    return (localStorage.getItem(key) as T | null) ?? fallback;
-  } catch {
-    return fallback;
-  }
-}
-function writePref(key: string, value: string): void {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    /* private mode: preference just won't persist */
-  }
-}
 
 interface WeightRow {
   v: Vital;

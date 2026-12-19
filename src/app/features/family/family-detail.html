@@ -40,7 +40,7 @@
       <button mat-stroked-button (click)="editMember()"><mat-icon>edit</mat-icon> Edit</button>
     </div>
 
-    <mat-tab-group animationDuration="150ms" class="detail-tabs">
+    <mat-tab-group animationDuration="150ms" class="detail-tabs" [selectedIndex]="initialTab()">
       <!-- RECORDS -->
       <mat-tab label="Records">
         <div class="tab-body">

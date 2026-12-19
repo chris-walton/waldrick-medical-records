@@ -229,3 +229,14 @@ export interface Guardianship {
   family_member_id: string;
   user_id: string;
 }
+
+// --- dashboard widgets ---
+
+/** Mirrors WIDGET_TYPES in worker/routes/me.ts. */
+export type DashboardWidgetType = 'bp' | 'weight' | 'hr' | 'emergency' | 'medications' | 'schedule';
+
+export interface DashboardWidget {
+  id: string;
+  type: DashboardWidgetType;
+  member_id: string;
+}
