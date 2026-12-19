@@ -96,6 +96,17 @@ app.post('/', async (c) => {
   const priv = await checkPrivate(c.env.DB, c.get('userId'), data.family_member_id as string, data.is_private);
   if ('error' in priv) return c.json({ error: priv.error }, priv.status);
 
+  // Weight readings take height and waist from the member profile unless the caller sends
+  // them, so each reading keeps the measurements current when it was taken.
+  if (data.kind === 'weight' && (data.height_cm === undefined || data.waist_cm === undefined)) {
+    const profile = await c.env.DB.prepare('SELECT height_cm, waist_cm FROM family_members WHERE id = ?')
+      .bind(data.family_member_id)
+      .first<{ height_cm: number | null; waist_cm: number | null }>();
+    if (!profile) return c.json({ error: 'Family member not found' }, 404);
+    if (data.height_cm === undefined) data.height_cm = profile.height_cm;
+    if (data.waist_cm === undefined) data.waist_cm = profile.waist_cm;
+  }
+
   const id = uuid();
   const ts = nowIso();
   await c.env.DB.prepare(

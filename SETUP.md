@@ -80,8 +80,12 @@ lab result, visit, vitals). `0005_add_vitals.sql` adds the `vitals` table (blood
 heart rate and weight readings) and `family_members.height_cm`; run the migrate commands again after
 pulling it. `0007_ai_access.sql` adds AI access: `users.ai_enabled` / `ai_setup_at`, guardians
 (`member_guardians`), per-user AI settings (`ai_scopes`), family sharing (`ai_shares`), personal
-tokens (`ai_tokens`) and the AI activity log (`ai_activity`).
-`0008_private_items.sql` adds `is_private` to `records`, `documents`, `vitals`,
+tokens (`ai_tokens`) and the AI activity log (`ai_activity`). `0008_member_waist.sql` adds
+`family_members.waist_cm` and seeds each member's height and waist from their newest weight
+reading; new weight readings now copy the profile's height and waist. `0009_dashboard_widgets.sql` adds
+`users.dashboard_json`, the dashboard widgets each person chose (blood pressure, weight, heart
+rate, emergency card, medications, coming up), saved per user so they follow them across devices.
+`0010_private_items.sql` adds `is_private` to `records`, `documents`, `vitals`,
 `schedule_items` and `alerts`. A private item is visible only to the user linked to its family
 member and that member's guardians (Settings → Family access), in the app and through `/mcp`;
 admins get no exception. Run `pnpm db:migrate:remote` before deploying code that includes it.
@@ -279,7 +283,9 @@ personal token, and point an MCP client (or `curl` with `Authorization: Bearer c
    in **Edit**, add two weights, and turn on **Show BMI & weight class** to see BMI, the
    shaded weight classes and the healthy-weight range. The BP reading's pulse also appears
    on the **Heart rate** card, where **Add heart rate** logs one on its own.
-7. **Private items**: under the dev bypass the dev user is a guardian of every member, so the
+7. **Dashboard** → **Add a widget** → *Blood pressure* for yourself → it shows the latest
+   reading and a chart; switch **1M / 3M / 1Y / All**, then use its **+** to log a reading and
+   watch it update. Remove it from the widget's **⋮** menu.
    **Keep private** switch shows on every dialog. Add a record with it on: it shows a lock, and
    another user who doesn't manage that member (query `/api/records` with their session) doesn't
    see it.

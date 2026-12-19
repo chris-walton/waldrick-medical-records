@@ -162,7 +162,7 @@ app.delete('/:id', async (c) => {
   if (!existing) return c.json({ error: 'Not found' }, 404);
   // Deleting a record clears documents.record_id (ON DELETE SET NULL), which is what
   // hid documents on a private record. First mark them private and file them under the
-  // record's member (documents from before 0008 may be unfiled or filed elsewhere), so
+  // record's member (documents from before 0010 may be unfiled or filed elsewhere), so
   // the same people can still see them. Same batch, so it's all or nothing.
   await db.batch([
     ...(existing.is_private

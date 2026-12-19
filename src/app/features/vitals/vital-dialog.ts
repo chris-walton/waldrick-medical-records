@@ -15,10 +15,11 @@ import {
   ageInMonths,
   classifyBp,
   classifyHeartRate,
-  cmToIn,
   formatHeight,
-  inToCm,
+  formatLength,
   isClassified,
+  cmToIn,
+  inToCm,
   kgToLb,
   lbToKg,
 } from '../../core/health-metrics';
@@ -106,31 +107,48 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
             <input matInput type="number" inputmode="decimal" step="0.1" name="weight" [(ngModel)]="weight" required cdkFocusInitial />
             <span matTextSuffix>{{ imperial ? 'lb' : 'kg' }}</span>
           </mat-form-field>
-          @if (imperial) {
-            <div class="row2">
-              <mat-form-field appearance="outline">
-                <mat-label>Height (ft)</mat-label>
-                <input matInput type="number" inputmode="numeric" name="hft" [(ngModel)]="heightFt" />
-              </mat-form-field>
-              <mat-form-field appearance="outline">
-                <mat-label>Height (in)</mat-label>
-                <input matInput type="number" inputmode="decimal" step="0.5" name="hin" [(ngModel)]="heightIn" />
-              </mat-form-field>
-            </div>
+          @if (!customMeasurements()) {
+            <p class="muted small hint">
+              {{ measurementsNote }}
+              <button type="button" class="link-button" (click)="customizeMeasurements()">
+                {{ editing ? 'Correct' : 'Different for this reading?' }}
+              </button>
+            </p>
           } @else {
-            <mat-form-field appearance="outline">
-              <mat-label>Height</mat-label>
-              <input matInput type="number" inputmode="decimal" name="hcm" [(ngModel)]="heightCm" />
-              <span matTextSuffix>cm</span>
-            </mat-form-field>
+            <p class="muted small hint">
+              Height and waist for this reading only. The profile isn’t changed.
+            </p>
+            @if (imperial) {
+              <div class="row3">
+                <mat-form-field appearance="outline">
+                  <mat-label>Height (ft)</mat-label>
+                  <input matInput type="number" inputmode="numeric" name="hft" [(ngModel)]="heightFt" />
+                </mat-form-field>
+                <mat-form-field appearance="outline">
+                  <mat-label>Height (in)</mat-label>
+                  <input matInput type="number" inputmode="decimal" step="0.5" name="hin" [(ngModel)]="heightIn" />
+                </mat-form-field>
+                <mat-form-field appearance="outline">
+                  <mat-label>Waist</mat-label>
+                  <input matInput type="number" inputmode="decimal" step="0.1" name="waist" [(ngModel)]="waist" />
+                  <span matTextSuffix>in</span>
+                </mat-form-field>
+              </div>
+            } @else {
+              <div class="row2">
+                <mat-form-field appearance="outline">
+                  <mat-label>Height</mat-label>
+                  <input matInput type="number" inputmode="decimal" name="hcm" [(ngModel)]="heightCm" />
+                  <span matTextSuffix>cm</span>
+                </mat-form-field>
+                <mat-form-field appearance="outline">
+                  <mat-label>Waist</mat-label>
+                  <input matInput type="number" inputmode="decimal" step="0.1" name="waist" [(ngModel)]="waist" />
+                  <span matTextSuffix>cm</span>
+                </mat-form-field>
+              </div>
+            }
           }
-          <p class="muted small hint">{{ heightHint }}</p>
-          <mat-form-field appearance="outline">
-            <mat-label>Waist</mat-label>
-            <input matInput type="number" inputmode="decimal" step="0.1" name="waist" [(ngModel)]="waist" />
-            <span matTextSuffix>{{ imperial ? 'in' : 'cm' }}</span>
-            <mat-hint>Optional. Measure at the navel, after breathing out.</mat-hint>
-          </mat-form-field>
         }
 
         <mat-form-field appearance="outline">
@@ -167,11 +185,6 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
         grid-template-columns: repeat(3, 1fr);
         gap: 8px;
       }
-      .row2 {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 8px;
-      }
       .preview {
         display: flex;
         align-items: center;
@@ -189,6 +202,20 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
       }
       .small {
         font-size: 0.8rem;
+      }
+      .row2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .link-button {
+        border: 0;
+        padding: 0;
+        background: none;
+        font: inherit;
+        color: var(--brand-primary);
+        text-decoration: underline;
+        cursor: pointer;
       }
       .hint {
         margin: -12px 0 12px;
@@ -212,32 +239,63 @@ export class VitalDialog {
   protected diastolic = signal<number | null>(this.data.vital?.diastolic ?? null);
   protected pulse = signal<number | null>(this.data.vital?.pulse ?? null);
   protected weight: number | null = null;
+  protected measuredAt = this.data.vital?.measured_at ?? localNow();
+  protected notes = this.data.vital?.notes ?? '';
+
+  /** Height and waist come from the profile (new readings) or the reading itself (edits). */
+  protected readonly measurementsNote = this.buildMeasurementsNote();
+
+  /** Per-reading height/waist, shown only when the user opts in (backdated or corrected readings). */
+  protected customMeasurements = signal(false);
   protected heightFt: number | null = null;
   protected heightIn: number | null = null;
   protected heightCm: number | null = null;
   protected waist: number | null = null;
-  protected measuredAt = this.data.vital?.measured_at ?? localNow();
-  protected notes = this.data.vital?.notes ?? '';
   protected isPrivate = signal(this.data.vital ? !!this.data.vital.is_private : !!this.data.defaultPrivate);
-
-  protected readonly heightHint = this.data.member.height_cm
-    ? `Leave height blank to use ${this.data.member.name}’s profile height (${formatHeight(this.data.member.height_cm, this.data.units)}). Enter it for children, whose height changes.`
-    : 'Height is optional; it’s needed for BMI. You can also set it once on the profile.';
 
   constructor() {
     const v = this.data.vital;
     if (v?.weight_kg != null) this.weight = round1(this.imperial ? kgToLb(v.weight_kg) : v.weight_kg);
-    if (v?.waist_cm != null) this.waist = round1(this.imperial ? cmToIn(v.waist_cm) : v.waist_cm);
-    if (v?.height_cm != null) {
+  }
+
+  /** Opens the per-reading fields, prefilled from the reading (edit) or the profile (new). */
+  protected customizeMeasurements(): void {
+    const src = this.data.vital ?? this.data.member;
+    if (src.height_cm != null) {
       if (this.imperial) {
         // Round first so 71.97 in shows as 6 ft 0 in, not 5 ft 12 in.
-        const total = round1(cmToIn(v.height_cm));
+        const total = round1(cmToIn(src.height_cm));
         this.heightFt = Math.floor(total / 12);
         this.heightIn = round1(total - this.heightFt * 12);
       } else {
-        this.heightCm = round1(v.height_cm);
+        this.heightCm = round1(src.height_cm);
       }
     }
+    if (src.waist_cm != null) this.waist = round1(this.imperial ? cmToIn(src.waist_cm) : src.waist_cm);
+    this.customMeasurements.set(true);
+  }
+
+  private heightCmValue(): number | null {
+    if (this.imperial) {
+      if (!this.heightFt && !this.heightIn) return null;
+      return round2(inToCm((this.heightFt ?? 0) * 12 + (this.heightIn ?? 0)));
+    }
+    return this.heightCm ? round2(Number(this.heightCm)) : null;
+  }
+
+  private buildMeasurementsNote(): string {
+    const src = this.data.vital ?? this.data.member;
+    const u = this.data.units;
+    const parts = [
+      src.height_cm != null ? `height ${formatHeight(src.height_cm, u)}` : null,
+      src.waist_cm != null ? `waist ${formatLength(src.waist_cm, u)}` : null,
+    ].filter(Boolean);
+    if (this.data.vital) {
+      return parts.length ? `Recorded with ${parts.join(' and ')}.` : 'No height or waist was recorded with this reading.';
+    }
+    return parts.length
+      ? `Saves with ${this.data.member.name}’s current ${parts.join(' and ')}. Use “Update height & waist” when they change.`
+      : 'No height or waist on file. Use “Update height & waist” to add them for BMI and waist insights.';
   }
 
   protected bpPreview = computed(() => {
@@ -268,14 +326,6 @@ export class VitalDialog {
     return !!this.weight;
   }
 
-  private heightCmValue(): number | null {
-    if (this.imperial) {
-      if (!this.heightFt && !this.heightIn) return null;
-      return round2(inToCm((this.heightFt ?? 0) * 12 + (this.heightIn ?? 0)));
-    }
-    return this.heightCm ? round1(this.heightCm) : null;
-  }
-
   protected save(): void {
     if (!this.valid() || this.saving()) return;
     const body: Partial<Vital> = { measured_at: this.measuredAt, notes: this.notes || null };
@@ -289,8 +339,13 @@ export class VitalDialog {
     } else {
       const w = Number(this.weight);
       body.weight_kg = round2(this.imperial ? lbToKg(w) : w);
-      body.height_cm = this.heightCmValue();
-      body.waist_cm = this.waist ? round2(this.imperial ? inToCm(Number(this.waist)) : Number(this.waist)) : null;
+      // Unless overridden, height_cm / waist_cm are omitted: the server copies the profile's
+      // on create, and an edit keeps the values the reading was saved with.
+      if (this.customMeasurements()) {
+        const waist = this.waist ? Number(this.waist) : null;
+        body.height_cm = this.heightCmValue();
+        body.waist_cm = waist ? round2(this.imperial ? inToCm(waist) : waist) : null;
+      }
     }
     this.saving.set(true);
     this.error.set('');

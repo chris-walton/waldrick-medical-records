@@ -12,8 +12,10 @@ export interface FamilyMember {
   relationship: string | null;
   notes: string | null;
   color: string | null;
-  /** Current height in cm, used for BMI when a weight reading has no height of its own. */
+  /** Current height in cm. New weight readings copy it; also the BMI fallback for older readings. */
   height_cm: number | null;
+  /** Current waist in cm. New weight readings copy it. */
+  waist_cm: number | null;
   photo_r2_key: string | null;
   created_at: string;
   updated_at: string;
@@ -52,7 +54,7 @@ export interface HealthRecord {
   status: string | null;
   data_json: string | null;
   notes: string | null;
-  /** 1 when only the member and their guardians can see it (migrations/0008). */
+  /** 1 when only the member and their guardians can see it (migrations/0010). */
   is_private: number;
   created_at: string;
   updated_at: string;
@@ -238,4 +240,15 @@ export interface AiSettings {
 export interface Guardianship {
   family_member_id: string;
   user_id: string;
+}
+
+// --- dashboard widgets ---
+
+/** Mirrors WIDGET_TYPES in worker/routes/me.ts. */
+export type DashboardWidgetType = 'bp' | 'weight' | 'hr' | 'emergency' | 'medications' | 'schedule';
+
+export interface DashboardWidget {
+  id: string;
+  type: DashboardWidgetType;
+  member_id: string;
 }

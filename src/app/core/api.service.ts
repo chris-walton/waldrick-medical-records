@@ -6,6 +6,7 @@ import {
   AiSettings,
   AiToken,
   AlertItem,
+  DashboardWidget,
   Guardianship,
   AppUser,
   AuthConfig,
@@ -38,6 +39,14 @@ export class ApiService {
   // --- identity & sign-in ---
   me(): Observable<Identity> {
     return this.http.get<Identity>(`${BASE}/me`);
+  }
+
+  dashboardWidgets(): Observable<{ widgets: DashboardWidget[] }> {
+    return this.http.get<{ widgets: DashboardWidget[] }>(`${BASE}/me/dashboard`);
+  }
+
+  saveDashboardWidgets(widgets: Partial<DashboardWidget>[]): Observable<{ widgets: DashboardWidget[] }> {
+    return this.http.put<{ widgets: DashboardWidget[] }>(`${BASE}/me/dashboard`, { widgets });
   }
 
   authConfig(): Observable<AuthConfig> {

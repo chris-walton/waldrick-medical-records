@@ -59,6 +59,10 @@ export class FamilyDetail {
   /** The signed-in user manages this member, so can keep their items private. */
   protected canMakePrivate = computed(() => this.auth.manages(this.id()));
   protected uploadPrivate = signal(false);
+  /** ?tab=vitals (from dashboard widgets) opens that tab. */
+  readonly tab = input<string>('');
+  private static readonly TABS = ['records', 'immunizations', 'vitals', 'schedule', 'documents'];
+  protected readonly initialTab = computed(() => Math.max(0, FamilyDetail.TABS.indexOf(this.tab())));
 
   protected member = signal<FamilyMember | null>(null);
   protected records = signal<HealthRecord[]>([]);

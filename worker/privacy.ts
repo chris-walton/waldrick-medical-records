@@ -1,5 +1,5 @@
 /**
- * Private items (migrations/0008_private_items.sql).
+ * Private items (migrations/0010_private_items.sql).
  *
  * A row with is_private = 1 is visible only to the people who manage its family member:
  * the user linked to that member and the member's guardians. Admins get no exception.
@@ -23,7 +23,7 @@ export function visibleSql(alias: string, userId: string): { sql: string; binds:
  * Visibility for documents (alias `d`) LEFT JOINed to their record (alias `r`). Each flag
  * is checked against its own row's member: a private record hides its documents from
  * everyone who doesn't manage the record's member, even when the document is unfiled or
- * filed under someone else (possible for documents uploaded before 0008).
+ * filed under someone else (possible for documents uploaded before 0010).
  */
 export function documentVisibleSql(d: string, r: string, userId: string): { sql: string; binds: unknown[] } {
   const doc = visibleSql(d, userId);

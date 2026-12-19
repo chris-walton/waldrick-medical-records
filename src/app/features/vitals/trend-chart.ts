@@ -76,7 +76,7 @@ function fmtDate(t: number, long: boolean): string {
       }
       <svg
         [attr.width]="width()"
-        [attr.height]="height"
+        [attr.height]="height()"
         role="img"
         [attr.aria-label]="ariaLabel()"
         (pointermove)="onMove($event)"
@@ -93,9 +93,9 @@ function fmtDate(t: number, long: boolean): string {
           <text class="axis" [attr.x]="pad.left - 6" [attr.y]="tk.y + 4" text-anchor="end">{{ tk.v }}</text>
         }
         @for (tk of xTicks(); track tk.t) {
-          <text class="axis" [attr.x]="tk.x" [attr.y]="height - 8" text-anchor="middle">{{ tk.label }}</text>
+          <text class="axis" [attr.x]="tk.x" [attr.y]="height() - 8" text-anchor="middle">{{ tk.label }}</text>
         }
-        <line class="baseline" [attr.x1]="pad.left" [attr.x2]="width() - pad.right" [attr.y1]="height - pad.bottom" [attr.y2]="height - pad.bottom" />
+        <line class="baseline" [attr.x1]="pad.left" [attr.x2]="width() - pad.right" [attr.y1]="height() - pad.bottom" [attr.y2]="height() - pad.bottom" />
         @for (r of refLineYs(); track r.label) {
           <line class="ref" [attr.x1]="pad.left" [attr.x2]="width() - pad.right" [attr.y1]="r.y" [attr.y2]="r.y" />
           <text class="ref-label" [attr.x]="pad.left + 4" [attr.y]="r.y - 4">{{ r.label }}</text>
@@ -107,7 +107,7 @@ function fmtDate(t: number, long: boolean): string {
           }
         }
         @if (hoverInfo(); as h) {
-          <line class="crosshair" [attr.x1]="h.x" [attr.x2]="h.x" [attr.y1]="pad.top" [attr.y2]="height - pad.bottom" />
+          <line class="crosshair" [attr.x1]="h.x" [attr.x2]="h.x" [attr.y1]="pad.top" [attr.y2]="height() - pad.bottom" />
           @for (r of h.rows; track r.label) {
             <circle [attr.cx]="h.x" [attr.cy]="r.y" r="6" [attr.fill]="r.color" stroke="#fff" stroke-width="2" />
           }
@@ -240,7 +240,8 @@ export class TrendChart {
   readonly decimals = input(0);
   readonly ariaLabel = input('Trend chart');
 
-  protected readonly height = HEIGHT;
+  /** Chart height in px. Smaller on dashboard widgets. */
+  readonly height = input(HEIGHT);
   protected readonly pad = PAD;
   protected readonly width = signal(600);
   protected readonly hover = signal<number | null>(null);
@@ -258,7 +259,7 @@ export class TrendChart {
   }
 
   protected plotW = computed(() => this.width() - PAD.left - PAD.right);
-  private plotH = HEIGHT - PAD.top - PAD.bottom;
+  private plotH = computed(() => this.height() - PAD.top - PAD.bottom);
 
   private times = computed(() => {
     const set = new Set<number>();
@@ -294,7 +295,7 @@ export class TrendChart {
   };
   private y = (v: number) => {
     const [lo, hi] = this.yDomain();
-    return PAD.top + (1 - (v - lo) / (hi - lo)) * this.plotH;
+    return PAD.top + (1 - (v - lo) / (hi - lo)) * this.plotH();
   };
 
   protected yTicks = computed(() => {
