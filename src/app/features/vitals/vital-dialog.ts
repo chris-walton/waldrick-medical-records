@@ -5,7 +5,9 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { ApiService } from '../../core/api.service';
+import { AuthService } from '../../core/auth.service';
 import { FamilyMember, Vital, VitalKind } from '../../core/models';
+import { PrivateToggle } from '../../shared/private';
 import {
   BpStandard,
   TONE_COLOR,
@@ -28,6 +30,8 @@ export interface VitalDialogData {
   showInsights: boolean;
   bpStandard: BpStandard;
   vital?: Vital;
+  /** Starting value of "Keep private" for a new reading (the latest reading's choice). */
+  defaultPrivate?: boolean;
 }
 
 /** Local wall-clock now as 'YYYY-MM-DDTHH:MM' for datetime-local inputs. */
@@ -42,7 +46,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 @Component({
   selector: 'app-vital-dialog',
-  imports: [FormsModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatButtonModule],
+  imports: [FormsModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatButtonModule, PrivateToggle],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h2 mat-dialog-title>
@@ -138,6 +142,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
           <mat-label>Note</mat-label>
           <input matInput name="notes" [(ngModel)]="notes" [placeholder]="data.kind === 'bp' ? 'e.g. left arm, seated, after coffee' : ''" />
         </mat-form-field>
+        <app-private-toggle [memberId]="data.member.id" [checked]="isPrivate()" (checkedChange)="isPrivate.set($event)" />
         @if (error()) {
           <p class="severity-urgent small" role="alert">{{ error() }}</p>
         }
@@ -194,6 +199,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 export class VitalDialog {
   protected data = inject<VitalDialogData>(MAT_DIALOG_DATA);
   private api = inject(ApiService);
+  private auth = inject(AuthService);
   private ref = inject(MatDialogRef<VitalDialog, Vital>);
 
   protected readonly editing = !!this.data.vital;
@@ -212,6 +218,7 @@ export class VitalDialog {
   protected waist: number | null = null;
   protected measuredAt = this.data.vital?.measured_at ?? localNow();
   protected notes = this.data.vital?.notes ?? '';
+  protected isPrivate = signal(this.data.vital ? !!this.data.vital.is_private : !!this.data.defaultPrivate);
 
   protected readonly heightHint = this.data.member.height_cm
     ? `Leave height blank to use ${this.data.member.name}’s profile height (${formatHeight(this.data.member.height_cm, this.data.units)}). Enter it for children, whose height changes.`
@@ -272,6 +279,7 @@ export class VitalDialog {
   protected save(): void {
     if (!this.valid() || this.saving()) return;
     const body: Partial<Vital> = { measured_at: this.measuredAt, notes: this.notes || null };
+    if (this.auth.manages(this.data.member.id)) body.is_private = this.isPrivate() ? 1 : 0;
     if (this.data.kind === 'bp') {
       body.systolic = Number(this.systolic());
       body.diastolic = Number(this.diastolic());

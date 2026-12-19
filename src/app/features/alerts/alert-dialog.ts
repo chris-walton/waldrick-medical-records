@@ -6,7 +6,9 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatButtonModule } from '@angular/material/button';
 import { ApiService } from '../../core/api.service';
+import { AuthService } from '../../core/auth.service';
 import { AlertItem, AlertSeverity, FamilyMember } from '../../core/models';
+import { PrivateToggle } from '../../shared/private';
 
 export interface AlertDialogData {
   members: FamilyMember[];
@@ -22,6 +24,7 @@ export interface AlertDialogData {
     MatInputModule,
     MatSelectModule,
     MatButtonModule,
+    PrivateToggle,
   ],
   changeDetection: ChangeDetectionStrategy.Eager,
   template: `
@@ -61,6 +64,8 @@ export interface AlertDialogData {
           <mat-label>Due date (optional)</mat-label>
           <input matInput type="date" [(ngModel)]="model.due_date" name="due" />
         </mat-form-field>
+
+        <app-private-toggle [memberId]="model.family_member_id" [(checked)]="isPrivate" />
       </form>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
@@ -73,6 +78,7 @@ export interface AlertDialogData {
 })
 export class AlertDialog {
   private api = inject(ApiService);
+  private auth = inject(AuthService);
   private ref = inject(MatDialogRef<AlertDialog>);
   protected data = inject<AlertDialogData>(MAT_DIALOG_DATA);
 
@@ -85,11 +91,14 @@ export class AlertDialog {
     message: null,
     due_date: null,
   };
+  protected isPrivate = false;
 
   protected save(): void {
     if (!this.model.title) return;
     this.saving.set(true);
-    this.api.createAlert(this.model).subscribe({
+    // Whole-family alerts can't be private; the switch hides when no member is picked.
+    const isPrivate = this.isPrivate && this.auth.manages(this.model.family_member_id);
+    this.api.createAlert({ ...this.model, is_private: isPrivate ? 1 : 0 }).subscribe({
       next: (a) => this.ref.close(a),
       error: () => this.saving.set(false),
     });

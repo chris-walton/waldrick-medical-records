@@ -144,12 +144,4 @@ export function visibleMembers(p: Principal): MemberRef[] {
 }
 
 /** Members the user manages, for the sharing settings. */
-export async function managedMemberIds(db: D1Database, userId: string): Promise<Set<string>> {
-  const [linked, guardianOf] = await db.batch([
-    db.prepare('SELECT family_member_id FROM users WHERE id = ? AND family_member_id IS NOT NULL').bind(userId),
-    db.prepare('SELECT family_member_id FROM member_guardians WHERE user_id = ?').bind(userId),
-  ]);
-  return new Set(
-    [...linked.results, ...guardianOf.results].map((r) => (r as { family_member_id: string }).family_member_id),
-  );
-}
+export { managedMemberIds } from '../privacy';

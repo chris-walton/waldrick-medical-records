@@ -12,6 +12,9 @@ import { MatDialog } from '@angular/material/dialog';
 import { ApiService } from '../../core/api.service';
 import { DocumentMeta, FamilyMember } from '../../core/models';
 import { ConfirmDialog } from '../../shared/confirm-dialog';
+import { PrivateBadge } from '../../shared/private';
+import { AuthService } from '../../core/auth.service';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 
 @Component({
   selector: 'app-documents-page',
@@ -24,6 +27,8 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
     MatIconModule,
     MatTooltipModule,
     MatProgressBarModule,
+    MatSlideToggleModule,
+    PrivateBadge,
   ],
   template: `
     <div class="page">
@@ -46,6 +51,11 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
           </mat-select>
         </mat-form-field>
         <span class="spacer"></span>
+        @if (auth.manages(selectedMember())) {
+          <mat-slide-toggle [checked]="uploadPrivate()" (change)="uploadPrivate.set($event.checked)">
+            Upload as private
+          </mat-slide-toggle>
+        }
         <button mat-flat-button color="primary" [disabled]="uploading()" (click)="fileInput.click()">
           <mat-icon>upload_file</mat-icon>
           {{ uploading() ? 'Uploading…' : uploadLabel() }}
@@ -70,6 +80,9 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
                     <a [href]="url(d.id)" target="_blank" rel="noopener" class="doc-link">
                       <mat-icon>insert_drive_file</mat-icon> {{ d.filename }}
                     </a>
+                    @if (d.is_private || d.record_is_private) {
+                      <app-private-badge />
+                    }
                   </td>
                   <td class="muted">{{ d.family_member_name || 'Unfiled' }}</td>
                   <td class="muted">{{ size(d.size_bytes) }}</td>
@@ -78,6 +91,16 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
                     <a mat-icon-button [href]="url(d.id)" target="_blank" rel="noopener" matTooltip="Open">
                       <mat-icon>download</mat-icon>
                     </a>
+                    @if (auth.manages(d.family_member_id) && !d.record_is_private) {
+                      <button
+                        mat-icon-button
+                        [matTooltip]="d.is_private ? 'Share with the family' : 'Make private'"
+                        [attr.aria-label]="d.is_private ? 'Share ' + d.filename + ' with the family' : 'Make ' + d.filename + ' private'"
+                        (click)="togglePrivate(d)"
+                      >
+                        <mat-icon>{{ d.is_private ? 'lock_open' : 'lock' }}</mat-icon>
+                      </button>
+                    }
                     <button mat-icon-button (click)="remove(d)"><mat-icon>delete</mat-icon></button>
                   </td>
                 </tr>
@@ -144,7 +167,9 @@ import { ConfirmDialog } from '../../shared/confirm-dialog';
 export class DocumentsPage {
   private api = inject(ApiService);
   private dialog = inject(MatDialog);
+  protected auth = inject(AuthService);
 
+  protected uploadPrivate = signal(false);
   protected documents = signal<DocumentMeta[]>([]);
   protected members = signal<FamilyMember[]>([]);
   protected loading = signal(true);
@@ -156,6 +181,12 @@ export class DocumentsPage {
     if (sel === 'all') return this.documents();
     if (sel === 'unfiled') return this.documents().filter((d) => !d.family_member_id);
     return this.documents().filter((d) => d.family_member_id === sel);
+  });
+
+  /** The member a new upload is filed under, or null for unfiled. */
+  protected selectedMember = computed(() => {
+    const sel = this.selected();
+    return sel === 'all' || sel === 'unfiled' ? null : sel;
   });
 
   protected uploadLabel = computed(() => {
@@ -192,7 +223,8 @@ export class DocumentsPage {
     const sel = this.selected();
     const familyMemberId = sel === 'all' || sel === 'unfiled' ? undefined : sel;
     this.uploading.set(true);
-    this.api.uploadDocument(file, { familyMemberId }).subscribe({
+    const isPrivate = this.uploadPrivate() && this.auth.manages(familyMemberId);
+    this.api.uploadDocument(file, { familyMemberId, isPrivate }).subscribe({
       next: () => {
         input.value = '';
         this.uploading.set(false);
@@ -211,6 +243,10 @@ export class DocumentsPage {
     if (bytes < 1024) return `${bytes} B`;
     if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  protected togglePrivate(d: DocumentMeta): void {
+    this.api.setDocumentPrivate(d.id, !d.is_private).subscribe(() => this.reload());
   }
 
   protected remove(d: DocumentMeta): void {

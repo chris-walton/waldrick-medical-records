@@ -34,6 +34,7 @@ import {
 } from '../../core/health-metrics';
 import { ChartBand, ChartRefLine, ChartSeries, TrendChart } from './trend-chart';
 import { VitalDialog, VitalDialogData } from './vital-dialog';
+import { PrivateBadge } from '../../shared/private';
 import { ConfirmDialog } from '../../shared/confirm-dialog';
 
 type Range = '30' | '90' | '365' | 'all';
@@ -90,6 +91,7 @@ interface WeightRow {
     MatSlideToggleModule,
     MatTooltipModule,
     TrendChart,
+    PrivateBadge,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './vitals-panel.html',
@@ -459,6 +461,8 @@ export class VitalsPanel {
       showInsights:
         opts.kind === 'bp' ? this.bpInsights() : opts.kind === 'hr' ? this.hrInsights() : this.weightInsights(),
       bpStandard: this.bpStandard(),
+      // New readings start as private as the latest reading of the same kind.
+      defaultPrivate: !!this.vitals().filter((v) => v.kind === opts.kind).at(-1)?.is_private,
     };
     this.dialog
       .open(VitalDialog, { data, width: '520px' })

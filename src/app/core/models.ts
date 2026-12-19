@@ -52,6 +52,8 @@ export interface HealthRecord {
   status: string | null;
   data_json: string | null;
   notes: string | null;
+  /** 1 when only the member and their guardians can see it (migrations/0008). */
+  is_private: number;
   created_at: string;
   updated_at: string;
   // joined convenience fields returned by the API
@@ -73,6 +75,7 @@ export interface ScheduleItem {
   recurrence: string | null;
   completed_record_id: string | null;
   notes: string | null;
+  is_private: number;
   created_at: string;
   updated_at: string;
   family_member_name?: string;
@@ -89,6 +92,9 @@ export interface DocumentMeta {
   size_bytes: number | null;
   uploaded_by: string | null;
   uploaded_at: string;
+  is_private: number;
+  /** 1 when the record this document is attached to is private, which hides it too. */
+  record_is_private?: number;
   family_member_name?: string | null;
 }
 
@@ -105,6 +111,7 @@ export interface AlertItem {
   due_date: string | null;
   source: 'manual' | 'schedule';
   status: string;
+  is_private?: number;
   family_member_name?: string | null;
   created_at?: string;
   updated_at?: string;
@@ -126,6 +133,7 @@ export interface Vital {
   height_cm: number | null;
   waist_cm: number | null;
   notes: string | null;
+  is_private: number;
   created_at: string;
   updated_at: string;
 }
@@ -137,6 +145,8 @@ export interface Identity {
   role: UserRole;
   family_member_id: string | null;
   family_member_name: string | null;
+  /** Family members whose items this user can mark private: their own, plus guardianships. */
+  managed_member_ids: string[];
   dev?: boolean;
 }
 

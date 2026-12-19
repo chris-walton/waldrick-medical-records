@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import type { Ctx } from '../types';
 import { nowIso, pick, setClause, todayIso, uuid } from '../db';
+import { checkPrivate, loadVisible, visibleSql } from '../privacy';
 
 const CREATE_FIELDS = [
   'family_member_id',
@@ -10,6 +11,7 @@ const CREATE_FIELDS = [
   'status',
   'recurrence',
   'notes',
+  'is_private',
 ] as const;
 
 const UPDATE_FIELDS = [
@@ -19,6 +21,7 @@ const UPDATE_FIELDS = [
   'status',
   'recurrence',
   'notes',
+  'is_private',
 ] as const;
 
 const SELECT = `
@@ -35,16 +38,18 @@ interface ScheduleRow {
   record_type_id: string | null;
   title: string;
   notes: string | null;
+  is_private: number;
 }
 
 const app = new Hono<Ctx>();
 
 app.get('/', async (c) => {
   const familyMemberId = c.req.query('familyMemberId');
-  let sql = SELECT;
-  const binds: unknown[] = [];
+  const visible = visibleSql('s', c.get('userId'));
+  let sql = `${SELECT} WHERE ${visible.sql}`;
+  const binds: unknown[] = [...visible.binds];
   if (familyMemberId) {
-    sql += ' WHERE s.family_member_id = ?';
+    sql += ' AND s.family_member_id = ?';
     binds.push(familyMemberId);
   }
   // Pending first, then by soonest due date.
@@ -60,12 +65,14 @@ app.post('/', async (c) => {
   const data = pick<Record<string, unknown>>(body, CREATE_FIELDS);
   if (!data.family_member_id) return c.json({ error: 'family_member_id is required' }, 400);
   if (!data.title || typeof data.title !== 'string') return c.json({ error: 'title is required' }, 400);
+  const priv = await checkPrivate(c.env.DB, c.get('userId'), data.family_member_id as string, data.is_private);
+  if ('error' in priv) return c.json({ error: priv.error }, priv.status);
   const id = uuid();
   const ts = nowIso();
   await c.env.DB.prepare(
     `INSERT INTO schedule_items
-       (id, family_member_id, record_type_id, title, due_date, status, recurrence, completed_record_id, notes, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)`,
+       (id, family_member_id, record_type_id, title, due_date, status, recurrence, completed_record_id, notes, is_private, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)`,
   )
     .bind(
       id,
@@ -76,6 +83,7 @@ app.post('/', async (c) => {
       (data.status as string) ?? 'pending',
       data.recurrence ?? null,
       data.notes ?? null,
+      priv.value ?? 0,
       ts,
       ts,
     )
@@ -86,8 +94,15 @@ app.post('/', async (c) => {
 
 app.patch('/:id', async (c) => {
   const id = c.req.param('id');
+  const existing = await loadVisible(c.env.DB, 'schedule_items', id, c.get('userId'));
+  if (!existing) return c.json({ error: 'Not found' }, 404);
   const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
   const data = pick<Record<string, unknown>>(body, UPDATE_FIELDS);
+  if ('is_private' in data) {
+    const priv = await checkPrivate(c.env.DB, c.get('userId'), existing.family_member_id, data.is_private);
+    if ('error' in priv) return c.json({ error: priv.error }, priv.status);
+    data.is_private = priv.value;
+  }
   if (Object.keys(data).length === 0) return c.json({ error: 'No updatable fields' }, 400);
   const { clause, values } = setClause({ ...data, updated_at: nowIso() });
   await c.env.DB.prepare(`UPDATE schedule_items SET ${clause} WHERE id = ?`)
@@ -101,6 +116,9 @@ app.patch('/:id', async (c) => {
 // Mark a schedule item done and create the corresponding health record.
 app.post('/:id/complete', async (c) => {
   const id = c.req.param('id');
+  if (!(await loadVisible(c.env.DB, 'schedule_items', id, c.get('userId')))) {
+    return c.json({ error: 'Not found' }, 404);
+  }
   const item = await c.env.DB.prepare('SELECT * FROM schedule_items WHERE id = ?')
     .bind(id)
     .first<ScheduleRow>();
@@ -117,8 +135,8 @@ app.post('/:id/complete', async (c) => {
   const eventDate = (body.event_date as string) || todayIso();
   await c.env.DB.prepare(
     `INSERT INTO records
-       (id, family_member_id, record_type_id, title, event_date, provider, location, status, data_json, notes, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 'completed', NULL, ?, ?, ?)`,
+       (id, family_member_id, record_type_id, title, event_date, provider, location, status, data_json, notes, is_private, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 'completed', NULL, ?, ?, ?, ?)`,
   )
     .bind(
       recId,
@@ -129,6 +147,8 @@ app.post('/:id/complete', async (c) => {
       (body.provider as string) ?? null,
       (body.location as string) ?? null,
       item.notes ?? null,
+      // The logged record stays as private as the item it came from.
+      item.is_private ? 1 : 0,
       ts,
       ts,
     )
@@ -143,7 +163,11 @@ app.post('/:id/complete', async (c) => {
 });
 
 app.delete('/:id', async (c) => {
-  await c.env.DB.prepare('DELETE FROM schedule_items WHERE id = ?').bind(c.req.param('id')).run();
+  const id = c.req.param('id');
+  if (!(await loadVisible(c.env.DB, 'schedule_items', id, c.get('userId')))) {
+    return c.json({ error: 'Not found' }, 404);
+  }
+  await c.env.DB.prepare('DELETE FROM schedule_items WHERE id = ?').bind(id).run();
   return c.json({ ok: true });
 });
 

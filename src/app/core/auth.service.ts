@@ -12,6 +12,15 @@ export class AuthService {
 
   readonly identity = signal<Identity | null>(null);
   readonly isAdmin = computed(() => this.identity()?.role === 'admin');
+  private readonly managed = computed(() => new Set(this.identity()?.managed_member_ids ?? []));
+
+  /**
+   * True when the signed-in user manages this family member (it's them, or they are a
+   * guardian), so they can mark the member's items private.
+   */
+  manages(memberId: string | null | undefined): boolean {
+    return !!memberId && this.managed().has(memberId);
+  }
 
   /** Loads the current user, or null when signed out. */
   async load(): Promise<Identity | null> {

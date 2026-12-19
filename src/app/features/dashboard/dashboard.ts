@@ -8,12 +8,14 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { ApiService } from '../../core/api.service';
+import { PrivateBadge } from '../../shared/private';
 import { AuthService } from '../../core/auth.service';
 import { AlertItem, FamilyMember, ScheduleItem } from '../../core/models';
 
 @Component({
   selector: 'app-dashboard',
   imports: [
+    PrivateBadge,
     DatePipe,
     RouterLink,
     MatCardModule,
@@ -108,7 +110,7 @@ import { AlertItem, FamilyMember, ScheduleItem } from '../../core/models';
                   <div class="alert-row">
                     <mat-icon class="severity-{{ a.severity }}">{{ severityIcon(a.severity) }}</mat-icon>
                     <div class="alert-body">
-                      <div class="alert-title">{{ a.title }}</div>
+                      <div class="alert-title">{{ a.title }}@if (a.is_private) {<app-private-badge />}</div>
                       <div class="muted alert-meta">
                         @if (a.family_member_name) { {{ a.family_member_name }} · }
                         {{ a.message }}
@@ -135,7 +137,7 @@ import { AlertItem, FamilyMember, ScheduleItem } from '../../core/models';
                   <div class="alert-row">
                     <mat-icon [class.severity-urgent]="isOverdue(s)">event</mat-icon>
                     <div class="alert-body">
-                      <div class="alert-title">{{ s.title }}</div>
+                      <div class="alert-title">{{ s.title }}@if (s.is_private) {<app-private-badge />}</div>
                       <div class="muted alert-meta">
                         {{ s.family_member_name }} · due {{ s.due_date ? (s.due_date | date: 'mediumDate') : '—' }}
                         @if (isOverdue(s)) { <span class="severity-urgent">(overdue)</span> }

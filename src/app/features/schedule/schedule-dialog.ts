@@ -6,7 +6,9 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatButtonModule } from '@angular/material/button';
 import { ApiService } from '../../core/api.service';
+import { AuthService } from '../../core/auth.service';
 import { FamilyMember, RecordType, ScheduleItem } from '../../core/models';
+import { PrivateToggle } from '../../shared/private';
 
 export interface ScheduleDialogData {
   item?: ScheduleItem;
@@ -24,6 +26,7 @@ export interface ScheduleDialogData {
     MatInputModule,
     MatSelectModule,
     MatButtonModule,
+    PrivateToggle,
   ],
   changeDetection: ChangeDetectionStrategy.Eager,
   template: `
@@ -68,6 +71,8 @@ export interface ScheduleDialogData {
           <mat-label>Notes</mat-label>
           <textarea matInput rows="2" [(ngModel)]="model.notes" name="notes"></textarea>
         </mat-form-field>
+
+        <app-private-toggle [memberId]="model.family_member_id" [(checked)]="isPrivate" />
       </form>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
@@ -85,6 +90,7 @@ export interface ScheduleDialogData {
 })
 export class ScheduleDialog {
   private api = inject(ApiService);
+  private auth = inject(AuthService);
   private ref = inject(MatDialogRef<ScheduleDialog>);
   protected data = inject<ScheduleDialogData>(MAT_DIALOG_DATA);
 
@@ -100,13 +106,17 @@ export class ScheduleDialog {
     recurrence: this.data.item?.recurrence ?? null,
     notes: this.data.item?.notes ?? null,
   };
+  protected isPrivate = !!this.data.item?.is_private;
 
   protected save(): void {
     if (!this.model.title || !this.model.family_member_id) return;
     this.saving.set(true);
+    // Only someone who manages the member sees the switch; don't send it otherwise.
+    const body: Partial<ScheduleItem> = { ...this.model };
+    if (this.auth.manages(this.model.family_member_id)) body.is_private = this.isPrivate ? 1 : 0;
     const req = this.editing
-      ? this.api.updateScheduleItem(this.data.item!.id, this.model)
-      : this.api.createScheduleItem(this.model);
+      ? this.api.updateScheduleItem(this.data.item!.id, body)
+      : this.api.createScheduleItem(body);
     req.subscribe({
       next: (s) => this.ref.close(s),
       error: () => this.saving.set(false),

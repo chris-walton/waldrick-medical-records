@@ -155,15 +155,22 @@ export class ApiService {
       params: params({ familyMemberId: opts.familyMemberId, recordId: opts.recordId }),
     });
   }
-  uploadDocument(file: File, opts: { familyMemberId?: string; recordId?: string }): Observable<DocumentMeta> {
+  uploadDocument(
+    file: File,
+    opts: { familyMemberId?: string; recordId?: string; isPrivate?: boolean },
+  ): Observable<DocumentMeta> {
     const form = new FormData();
     form.append('file', file);
+    if (opts.isPrivate) form.append('isPrivate', 'true');
     if (opts.familyMemberId) form.append('familyMemberId', opts.familyMemberId);
     if (opts.recordId) form.append('recordId', opts.recordId);
     return this.http.post<DocumentMeta>(`${BASE}/documents`, form);
   }
   documentDownloadUrl(id: string): string {
     return `${BASE}/documents/${id}`;
+  }
+  setDocumentPrivate(id: string, isPrivate: boolean): Observable<DocumentMeta> {
+    return this.http.patch<DocumentMeta>(`${BASE}/documents/${id}`, { is_private: isPrivate });
   }
   deleteDocument(id: string): Observable<{ ok: true }> {
     return this.http.delete<{ ok: true }>(`${BASE}/documents/${id}`);

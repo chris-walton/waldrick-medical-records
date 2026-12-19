@@ -8,12 +8,14 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatDialog } from '@angular/material/dialog';
 import { ApiService } from '../../core/api.service';
+import { PrivateBadge } from '../../shared/private';
 import { AlertItem, FamilyMember } from '../../core/models';
 import { AlertDialog } from './alert-dialog';
 
 @Component({
   selector: 'app-alerts-page',
   imports: [
+    PrivateBadge,
     DatePipe,
     MatButtonModule,
     MatIconModule,
@@ -48,7 +50,7 @@ import { AlertDialog } from './alert-dialog';
             <div class="alert-card severity-border-{{ a.severity }}">
               <mat-icon class="severity-{{ a.severity }} lead-icon">{{ icon(a.severity) }}</mat-icon>
               <div class="alert-main">
-                <div class="alert-title">{{ a.title }}</div>
+                <div class="alert-title">{{ a.title }}@if (a.is_private) {<app-private-badge />}</div>
                 <div class="muted">
                   @if (a.family_member_name) { {{ a.family_member_name }} · }
                   @if (a.message) { {{ a.message }} }

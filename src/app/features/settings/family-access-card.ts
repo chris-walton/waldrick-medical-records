@@ -358,11 +358,14 @@ export class FamilyAccessCard {
 
   protected setGuardians(m: FamilyMember, userIds: string[]): void {
     this.api.setGuardians(m.id, userIds).subscribe({
-      next: () =>
+      next: () => {
         this.guardians.update((list) => [
           ...list.filter((g) => g.family_member_id !== m.id),
           ...userIds.map((user_id) => ({ family_member_id: m.id, user_id })),
-        ]),
+        ]);
+        // Guardianships decide whose items you can keep private (auth.manages).
+        this.auth.load();
+      },
       error: () => this.load(),
     });
   }

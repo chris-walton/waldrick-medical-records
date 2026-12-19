@@ -81,6 +81,10 @@ heart rate and weight readings) and `family_members.height_cm`; run the migrate 
 pulling it. `0007_ai_access.sql` adds AI access: `users.ai_enabled` / `ai_setup_at`, guardians
 (`member_guardians`), per-user AI settings (`ai_scopes`), family sharing (`ai_shares`), personal
 tokens (`ai_tokens`) and the AI activity log (`ai_activity`).
+`0008_private_items.sql` adds `is_private` to `records`, `documents`, `vitals`,
+`schedule_items` and `alerts`. A private item is visible only to the user linked to its family
+member and that member's guardians (Settings → Family access), in the app and through `/mcp`;
+admins get no exception. Run `pnpm db:migrate:remote` before deploying code that includes it.
 
 ## 5. First deploy
 
@@ -221,7 +225,8 @@ What a user's AI can do is worked out on every call (`worker/ai/access.ts`):
 
 Locally the Worker uses a **dev bypass** so you don't need Supabase: when `DEV_MODE=true` it
 skips the session cookie and treats the request as `DEV_USER_EMAIL`, created as an admin in
-the local `users` table on first use. This is configured in **`.dev.vars`** (gitignored) and is
+the local `users` table on first use and made a guardian of every family member, so it can use
+private items. This is configured in **`.dev.vars`** (gitignored) and is
 never present on the deployed Worker. The bypass only works when `cf-connecting-ip` is a
 loopback address, which is true under `wrangler dev` and never on Cloudflare's edge (it always
 sets that header to the real client IP). Anywhere else the Worker answers every `/api` request
@@ -274,7 +279,11 @@ personal token, and point an MCP client (or `curl` with `Authorization: Bearer c
    in **Edit**, add two weights, and turn on **Show BMI & weight class** to see BMI, the
    shaded weight classes and the healthy-weight range. The BP reading's pulse also appears
    on the **Heart rate** card, where **Add heart rate** logs one on its own.
-7. **AI** page → **Get started** → choose access → **Create a token** → run the Claude Code or
+7. **Private items**: under the dev bypass the dev user is a guardian of every member, so the
+   **Keep private** switch shows on every dialog. Add a record with it on: it shows a lock, and
+   another user who doesn't manage that member (query `/api/records` with their session) doesn't
+   see it.
+8. **AI** page → **Get started** → choose access → **Create a token** → run the Claude Code or
    Gemini CLI command (or add the connector in ChatGPT / claude.ai) and ask for your emergency
    card. The request appears under **Activity**.
 

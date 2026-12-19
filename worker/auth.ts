@@ -42,19 +42,30 @@ function devBypass(c: Context<Ctx>): boolean | 'refuse' {
   return true;
 }
 
-/** Local dev: act as DEV_USER_EMAIL, created as an admin on first use. */
+/**
+ * Local dev: act as DEV_USER_EMAIL, created as an admin on first use. The dev user is
+ * also made a guardian of every family member (new ones too, on the next request), so
+ * features that need a managed member, like private items, work under `pnpm dev`.
+ */
 async function devUser(c: Context<Ctx>): Promise<UserRow> {
   const email = (c.env.DEV_USER_EMAIL || 'dev@localhost').toLowerCase();
   const ts = nowIso();
-  await c.env.DB.prepare(
-    `INSERT INTO users (id, email, role, created_at, updated_at) VALUES (?, ?, 'admin', ?, ?)
-     ON CONFLICT(email) DO NOTHING`,
-  )
-    .bind(uuid(), email, ts, ts)
-    .run();
-  return (await c.env.DB.prepare(
-    'SELECT id, email, role, family_member_id FROM users WHERE email = ?',
-  )
+  const db = c.env.DB;
+  await db.batch([
+    db
+      .prepare(
+        `INSERT INTO users (id, email, role, created_at, updated_at) VALUES (?, ?, 'admin', ?, ?)
+         ON CONFLICT(email) DO NOTHING`,
+      )
+      .bind(uuid(), email, ts, ts),
+    db
+      .prepare(
+        `INSERT OR IGNORE INTO member_guardians (family_member_id, user_id, created_at)
+         SELECT fm.id, u.id, ? FROM family_members fm, users u WHERE u.email = ?`,
+      )
+      .bind(ts, email),
+  ]);
+  return (await db.prepare('SELECT id, email, role, family_member_id FROM users WHERE email = ?')
     .bind(email)
     .first<UserRow>())!;
 }

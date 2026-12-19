@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import type { Ctx } from '../types';
 import { bodyLimit } from 'hono/body-limit';
 import { nowIso, uuid } from '../db';
+import { PRIVATE_FORBIDDEN, documentVisibleSql, loadVisible, managesMember, parsePrivate } from '../privacy';
 
 interface DocRow {
   id: string;
@@ -63,8 +64,10 @@ const app = new Hono<Ctx>();
 app.get('/', async (c) => {
   const familyMemberId = c.req.query('familyMemberId');
   const recordId = c.req.query('recordId');
-  const where: string[] = [];
-  const binds: unknown[] = [];
+  // A document is hidden when it is private or its record is (see documentVisibleSql).
+  const visible = documentVisibleSql('d', 'r', c.get('userId'));
+  const where: string[] = [visible.sql];
+  const binds: unknown[] = [...visible.binds];
   if (familyMemberId) {
     where.push('d.family_member_id = ?');
     binds.push(familyMemberId);
@@ -74,10 +77,13 @@ app.get('/', async (c) => {
     binds.push(recordId);
   }
   let sql = `
-    SELECT d.*, fm.name AS family_member_name
+    SELECT d.id, d.family_member_id, d.record_id, d.r2_key, d.filename, d.content_type,
+           d.size_bytes, d.uploaded_by, d.uploaded_at, fm.name AS family_member_name,
+           d.is_private, COALESCE(r.is_private, 0) AS record_is_private
     FROM documents d
-    LEFT JOIN family_members fm ON fm.id = d.family_member_id`;
-  if (where.length) sql += ' WHERE ' + where.join(' AND ');
+    LEFT JOIN family_members fm ON fm.id = d.family_member_id
+    LEFT JOIN records r ON r.id = d.record_id`;
+  sql += ' WHERE ' + where.join(' AND ');
   sql += ' ORDER BY d.uploaded_at DESC';
   const { results } = await c.env.DB.prepare(sql)
     .bind(...binds)
@@ -108,6 +114,21 @@ app.post(
         : null;
     const recordId =
       typeof body['recordId'] === 'string' && body['recordId'] ? (body['recordId'] as string) : null;
+    const userId = c.get('userId');
+    let isPrivate = parsePrivate(body['isPrivate']);
+    if (isPrivate === null) return c.json({ error: 'isPrivate must be true or false' }, 400);
+    if (recordId) {
+      const rec = await loadVisible(c.env.DB, 'records', recordId, userId);
+      if (!rec) return c.json({ error: 'Record not found.' }, 404);
+      if (rec.family_member_id !== familyMemberId) {
+        return c.json({ error: 'The record belongs to a different family member.' }, 400);
+      }
+      // Documents on a private record are private too.
+      if (rec.is_private) isPrivate = 1;
+    }
+    if (isPrivate === 1 && !(await managesMember(c.env.DB, userId, familyMemberId))) {
+      return c.json({ error: PRIVATE_FORBIDDEN }, 403);
+    }
 
     const id = uuid();
     const key = `docs/${familyMemberId ?? 'unfiled'}/${id}-${safeName(file.name)}`;
@@ -118,8 +139,8 @@ app.post(
     const ts = nowIso();
     await c.env.DB.prepare(
       `INSERT INTO documents
-         (id, family_member_id, record_id, r2_key, filename, content_type, size_bytes, uploaded_by, uploaded_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (id, family_member_id, record_id, r2_key, filename, content_type, size_bytes, uploaded_by, is_private, uploaded_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
       .bind(
         id,
@@ -130,6 +151,7 @@ app.post(
         contentType,
         file.size,
         c.get('userEmail'),
+        isPrivate ?? 0,
         ts,
       )
       .run();
@@ -139,6 +161,9 @@ app.post(
 );
 
 app.get('/:id', async (c) => {
+  if (!(await loadVisible(c.env.DB, 'documents', c.req.param('id'), c.get('userId')))) {
+    return c.json({ error: 'Not found' }, 404);
+  }
   const row = await c.env.DB.prepare(
     'SELECT id, r2_key, filename, content_type FROM documents WHERE id = ?',
   )
@@ -150,7 +175,26 @@ app.get('/:id', async (c) => {
   return new Response(obj.body, { headers: documentHeaders(row.content_type, row.filename) });
 });
 
+/** Body: { is_private: boolean }. Only the member's managers may change it. */
+app.patch('/:id', async (c) => {
+  const id = c.req.param('id');
+  const userId = c.get('userId');
+  const existing = await loadVisible(c.env.DB, 'documents', id, userId);
+  if (!existing) return c.json({ error: 'Not found' }, 404);
+  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+  const isPrivate = parsePrivate(body.is_private);
+  if (isPrivate === undefined || isPrivate === null) return c.json({ error: 'is_private must be true or false' }, 400);
+  if (isPrivate === 1 && !(await managesMember(c.env.DB, userId, existing.family_member_id))) {
+    return c.json({ error: PRIVATE_FORBIDDEN }, 403);
+  }
+  await c.env.DB.prepare('UPDATE documents SET is_private = ? WHERE id = ?').bind(isPrivate, id).run();
+  return c.json(await c.env.DB.prepare('SELECT * FROM documents WHERE id = ?').bind(id).first());
+});
+
 app.delete('/:id', async (c) => {
+  if (!(await loadVisible(c.env.DB, 'documents', c.req.param('id'), c.get('userId')))) {
+    return c.json({ error: 'Not found' }, 404);
+  }
   const row = await c.env.DB.prepare('SELECT r2_key FROM documents WHERE id = ?')
     .bind(c.req.param('id'))
     .first<{ r2_key: string }>();
