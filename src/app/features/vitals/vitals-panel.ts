@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
@@ -35,6 +35,7 @@ import {
 import { ChartBand, ChartRefLine, ChartSeries, TrendChart } from './trend-chart';
 import { VitalDialog, VitalDialogData } from './vital-dialog';
 import { readPref, writePref } from './prefs';
+import { MeasurementsDialog, MeasurementsDialogData } from './measurements-dialog';
 import { ConfirmDialog } from '../../shared/confirm-dialog';
 
 type Range = '30' | '90' | '365' | 'all';
@@ -86,6 +87,8 @@ export class VitalsPanel {
   private dialog = inject(MatDialog);
 
   readonly member = input.required<FamilyMember>();
+  /** Emits the saved member after height or waist changes. */
+  readonly memberChange = output<FamilyMember>();
 
   protected readonly toneColor = TONE_COLOR;
   protected readonly sysColor = SYS_COLOR;
@@ -325,7 +328,7 @@ export class VitalsPanel {
       // recent earlier reading's height for members with no profile height.
       if (v.height_cm != null) lastHeight = v.height_cm;
       const heightCm = v.height_cm ?? member.height_cm ?? lastHeight;
-      if (!heightCm) return { v, heightCm: null, bmi: null, bmiNote: 'Add a height to see BMI.' };
+      if (!heightCm) return { v, heightCm: null, bmi: null, bmiNote: 'Set a height to see BMI.' };
       const res = classifyBmi(bmi(v.weight_kg!, heightCm), this.ageAt(v.measured_at), sex);
       return isClassified(res)
         ? { v, heightCm, bmi: res as BmiResult, bmiNote: null }
@@ -373,16 +376,23 @@ export class VitalsPanel {
       const m2 = (row.heightCm / 100) ** 2;
       healthyRange = `${this.fmtWeight(18.5 * m2)} – ${this.fmtWeight(24.9 * m2)}`;
     }
-    // Waist: newest reading that has one.
+    // Waist: newest reading that has one, else the profile's current waist (set but not
+    // yet saved with a reading).
     const waistRow = [...this.weightRowsAll()].reverse().find((r) => r.v.waist_cm != null);
+    const member = this.member();
+    const waistSrc = waistRow
+      ? { cm: waistRow.v.waist_cm!, heightCm: waistRow.heightCm, at: waistRow.v.measured_at as string | null }
+      : member.waist_cm != null
+        ? { cm: member.waist_cm, heightCm: member.height_cm, at: null }
+        : null;
     let whtr: Result | null = null;
     let waist: Result | null = null;
-    if (waistRow) {
-      const wAge = this.ageAt(waistRow.v.measured_at);
-      if (waistRow.heightCm) whtr = classifyWaistToHeight(waistRow.v.waist_cm!, waistRow.heightCm, wAge);
-      waist = classifyWaist(waistRow.v.waist_cm!, this.sex(), wAge);
+    if (waistSrc) {
+      const wAge = waistSrc.at ? this.ageAt(waistSrc.at) : ageInMonths(member.date_of_birth, new Date().toISOString().slice(0, 16));
+      if (waistSrc.heightCm) whtr = classifyWaistToHeight(waistSrc.cm, waistSrc.heightCm, wAge);
+      waist = classifyWaist(waistSrc.cm, this.sex(), wAge);
     }
-    return { row, healthyRange, whtr, waist, waistRow, adult };
+    return { row, healthyRange, whtr, waist, waistSrc, adult };
   });
 
   protected weightSeries = computed<ChartSeries[]>(() => {
@@ -450,6 +460,14 @@ export class VitalsPanel {
       .open(VitalDialog, { data, width: '520px' })
       .afterClosed()
       .subscribe((res) => res && this.reload());
+  }
+
+  protected editMeasurements(): void {
+    const data: MeasurementsDialogData = { member: this.member(), units: this.units() };
+    this.dialog
+      .open(MeasurementsDialog, { data, width: '440px' })
+      .afterClosed()
+      .subscribe((m) => m && this.memberChange.emit(m));
   }
 
   protected remove(v: Vital): void {

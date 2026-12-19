@@ -12,8 +12,10 @@ export interface FamilyMember {
   relationship: string | null;
   notes: string | null;
   color: string | null;
-  /** Current height in cm, used for BMI when a weight reading has no height of its own. */
+  /** Current height in cm. New weight readings copy it; also the BMI fallback for older readings. */
   height_cm: number | null;
+  /** Current waist in cm. New weight readings copy it. */
+  waist_cm: number | null;
   photo_r2_key: string | null;
   created_at: string;
   updated_at: string;
