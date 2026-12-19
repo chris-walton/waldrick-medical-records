@@ -201,3 +201,33 @@
     overflow-x: auto;
   }
 }
+
+.measurements {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  background: var(--bg-canvas);
+}
+
+.measurements-icon {
+  color: var(--text-secondary);
+}
+
+.measurement {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.measurement-value {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.measurements-note {
+  font-size: 0.8rem;
+}

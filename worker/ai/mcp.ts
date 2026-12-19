@@ -270,7 +270,7 @@ function buildServer(p: Principal, env: Bindings, ctx: ExecutionContext): McpSer
     'get_profile',
     {
       title: 'Get profile',
-      description: "A family member's profile: date of birth, sex, blood type, relationship, height and notes.",
+      description: "A family member's profile: date of birth, sex, blood type, relationship, height, waist and notes.",
       inputSchema: z.object({ member: memberArg }),
       annotations: RO,
     },
@@ -526,8 +526,14 @@ function buildServer(p: Principal, env: Bindings, ctx: ExecutionContext): McpSer
     diastolic: z.number().optional().describe('mmHg (bp)'),
     pulse: z.number().optional().describe('Beats per minute (bp or hr)'),
     weight_kg: z.number().optional().describe('Kilograms (weight)'),
-    height_cm: z.number().optional().describe('Centimetres, for children whose height changes (weight)'),
-    waist_cm: z.number().optional(),
+    height_cm: z
+      .number()
+      .optional()
+      .describe('Centimetres (weight). Omit to use the profile height (needs profile access); change that with update_profile.'),
+    waist_cm: z
+      .number()
+      .optional()
+      .describe('Centimetres (weight). Omit to use the profile waist (needs profile access); change that with update_profile.'),
     notes: z.string().optional(),
   };
 
@@ -544,6 +550,12 @@ function buildServer(p: Principal, env: Bindings, ctx: ExecutionContext): McpSer
       const m = member(a.member);
       ensure(m, 'vitals', 2);
       const { member: _m, ...rest } = a;
+      // The API copies omitted height/waist from the profile. Without profile access that
+      // would reveal the profile through the created row, so store nothing instead.
+      if (rest.kind === 'weight' && levelFor(p, m.id, 'profile') < 1) {
+        rest.height_cm ??= null;
+        rest.waist_cm ??= null;
+      }
       const row = (await call(vitals, 'POST', '/', { ...rest, family_member_id: m.id })) as Record<string, unknown>;
       return { memberId: m.id, targetId: row.id as string, result: json(row) };
     }),
@@ -691,13 +703,16 @@ function buildServer(p: Principal, env: Bindings, ctx: ExecutionContext): McpSer
     'update_profile',
     {
       title: 'Update profile',
-      description: "Changes a family member's date of birth, sex, blood type, height or notes.",
+      description:
+        "Changes a family member's date of birth, sex, blood type, height, waist or notes. " +
+        'New weight readings record the current height and waist.',
       inputSchema: z.object({
         member: memberArg,
         date_of_birth: z.string().optional().describe('YYYY-MM-DD'),
         sex: z.string().optional(),
         blood_type: z.string().optional(),
-        height_cm: z.number().optional(),
+        height_cm: z.number().optional().describe('Centimetres'),
+        waist_cm: z.number().optional().describe('Centimetres'),
         notes: z.string().optional(),
       }),
       annotations: RW,

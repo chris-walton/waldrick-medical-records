@@ -80,7 +80,9 @@ lab result, visit, vitals). `0005_add_vitals.sql` adds the `vitals` table (blood
 heart rate and weight readings) and `family_members.height_cm`; run the migrate commands again after
 pulling it. `0007_ai_access.sql` adds AI access: `users.ai_enabled` / `ai_setup_at`, guardians
 (`member_guardians`), per-user AI settings (`ai_scopes`), family sharing (`ai_shares`), personal
-tokens (`ai_tokens`) and the AI activity log (`ai_activity`).
+tokens (`ai_tokens`) and the AI activity log (`ai_activity`). `0008_member_waist.sql` adds
+`family_members.waist_cm` and seeds each member's height and waist from their newest weight
+reading; new weight readings now copy the profile's height and waist.
 
 ## 5. First deploy
 

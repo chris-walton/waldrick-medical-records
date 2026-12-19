@@ -308,6 +308,23 @@
     </button>
   </header>
 
+  <div class="measurements">
+    <mat-icon class="measurements-icon" aria-hidden="true">straighten</mat-icon>
+    <span class="measurement">
+      <span class="stat-label">Height</span>
+      <span class="measurement-value">{{ member().height_cm != null ? fmtHeight(member().height_cm!) : 'Not set' }}</span>
+    </span>
+    <span class="measurement">
+      <span class="stat-label">Waist</span>
+      <span class="measurement-value">{{ member().waist_cm != null ? fmtLength(member().waist_cm!) : 'Not set' }}</span>
+    </span>
+    <span class="muted measurements-note">Saved with each new weight reading.</span>
+    <span class="spacer"></span>
+    <button mat-stroked-button (click)="editMeasurements()">
+      <mat-icon>edit</mat-icon> Update height &amp; waist
+    </button>
+  </div>
+
   @if (!loaded()) {
     <p class="muted pad">Loading…</p>
   } @else if (allWeight().length === 0) {
@@ -372,8 +389,8 @@
         }
         <div class="insight">
           <span class="stat-label">Waist</span>
-          @if (ins.waistRow; as w) {
-            <span class="stat-value small-value">{{ fmtLength(w.v.waist_cm!) }}</span>
+          @if (ins.waistSrc; as w) {
+            <span class="stat-value small-value">{{ fmtLength(w.cm) }}</span>
             @if (ins.whtr && isClassified(ins.whtr)) {
               <span class="category-name">
                 <span class="dot" [style.background]="toneColor[ins.whtr.tone]"></span>Waist-to-height: {{ ins.whtr.label }}
@@ -384,10 +401,10 @@
                 <span class="dot" [style.background]="toneColor[ins.waist.tone]"></span>Waist size: {{ ins.waist.label }}
               </span>
             }
-            <span class="stat-sub">Measured {{ fmtAt(w.v.measured_at) }}</span>
+            <span class="stat-sub">{{ w.at ? 'Measured ' + fmtAt(w.at) : 'From the profile' }}</span>
           } @else {
             <span class="stat-sub">
-              Add a waist measurement with a weight reading. It catches risk that BMI misses.
+              Set a waist measurement with “Update height &amp; waist”. It catches risk that BMI misses.
             </span>
           }
         </div>
