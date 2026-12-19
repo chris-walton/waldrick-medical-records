@@ -151,7 +151,7 @@
       <!-- VITALS: blood pressure + weight -->
       <mat-tab label="Vitals">
         <div class="tab-body">
-          <app-vitals-panel [member]="m" />
+          <app-vitals-panel [member]="m" (memberChange)="member.set($event)" />
         </div>
       </mat-tab>
 
